@@ -40,6 +40,9 @@
 ####+END
 ** +
 ** Capability Bundles -- Abstraction (cba) -- Specification (cbs) and Materialization (cbm)
+** The terms are defined in the modelAndTerminology panel:
+   [[file:/bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/_nodeBase_/fullUsagePanel-en.org::BISOS-Capability][BISOS Capabilities, CBMs and CapabilityQualifiers]].
+   This panel is about the package; the mechanism is in its [[file:/bisos/git/bxRepos/bisos-pip/capability/README.org][README]].
 ** -B|
 ####+BEGIN: blee:bxPanel:foldingSection :outLevel 1 :sep t :title "Platform Reconstruction, PALS and PAAI" :anchor "" :extraInfo "  /::::/"
 * /[[elisp:(beginning-of-buffer)][|^]]  [[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]] [[elisp:(delete-other-windows)][|1]]/
@@ -80,8 +83,8 @@
 * [[elisp:(show-all)][(>]]  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_  _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_       [[elisp:(outline-show-subtree+toggle)][| *Self Contained Services (scs):* |]]    /::BXO with cbs-es and Data::/  [[elisp:(org-shifttab)][<)]] E|
 ####+END
 ** +
-** When the CBS needs to have its own data, eg DHCP Capability or DNS Capability, then
-** Data and Capability Specification are packaged in a BXO.
+** Now /self-contained sysd/ (scs), defined in the modelAndTerminology panel:
+   [[file:/bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/_nodeBase_/fullUsagePanel-en.org::Self-Contained-Sysd][Self-Contained-Sysd]].
 ** Example: pmz_dhcpStatic-privA
 ** -B|
 ####+BEGIN: blee:bxPanel:foldingSection :outLevel 1 :sep nil :title "ByStar Service Instace (si)" :anchor "" :extraInfo "  /::BXO with cbs-es for Virtualized Domains::/"

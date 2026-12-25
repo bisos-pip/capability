@@ -21,6 +21,13 @@ service + its packages + its DNS entry + its nginx vhost, or a
 non-service software induction like LaTeX+LCNT) declared once and
 materialized in one shot on a target host.
 
+The terms (Capability, CBA, CBS, CBM, the CBM tree, realms, capability
+types, CapabilityQualifiers) are defined once, in the
+modelAndTerminology panel:
+[[file:/bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/_nodeBase_/fullUsagePanel-en.org::BISOS-Capability][BISOS Capabilities, CBMs and CapabilityQualifiers]].
+This README describes the mechanism: the modules, the verbs and how
+CBM invokes CBS.
+
 The package covers a three-way triad of abstractions --- CBA at the
 bottom (the framework, this pip package), CBS in the middle (one
 =-cbs.pcs= executable per capability), CBM at the top (one
@@ -44,7 +51,7 @@ Each of the three tiers in detail:
   =cba_seed.setup(seedType=..., sbom=..., ...)= and (for services)
   =cba_sysd_seed.setup(sysdUnitsList=[...])=. Invocable as
   =./foo-cbs.pcs -i cbs_materialize= to install / configure / start
-  the whole capability. Example: =/bisos/asc/web/bin/airflow-cbs.pcs=.
+  the whole capability. Example: =airflow-cbs.pcs= in =bisos.airflow=.
 
 - *CBM* --- Capability Bundle /Materialization/. A =cbmProc.spcs=
   planted at a leaf of the CBM tree

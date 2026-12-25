@@ -35,6 +35,9 @@
 ####+END
 ** +
 ** Concept and Terminology of BISOS Capability
+** Superseded by the modelAndTerminology panel, the single source of truth:
+   [[file:/bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/_nodeBase_/fullUsagePanel-en.org::BISOS-Capability][BISOS Capabilities, CBMs and CapabilityQualifiers]].
+   The Collective / Site / Private table below is the realm of a capability there (=collective=, =site=, ...).
 ** -B|
 * +
 * file:/bisos/panels/bisos-core/capability/_nodeBase_/fullUsagePanel-en.org

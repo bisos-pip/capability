@@ -34,7 +34,9 @@
 * [[elisp:(show-all)][(>]]  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_  _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_       [[elisp:(outline-show-subtree+toggle)][| *Overview and Use Cases:* |]] <<Panel>>   /::Blank Starting Point::/  [[elisp:(org-shifttab)][<)]] E|
 ####+END
 ** +
-** Overview Comes Here.
+** Terms: the modelAndTerminology panel, the single source of truth:
+   [[file:/bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/_nodeBase_/fullUsagePanel-en.org::BISOS-Capability][BISOS Capabilities, CBMs and CapabilityQualifiers]].
+   The layer table below is from before the CBM tree (cbm-process-cbs.cs, platformBpo/sys/cap): historical.
 ** -B|
 * +
 * See [[file:/bisos/git/auth/bxRepos/blee-binders/bisos-core/capability/_nodeBase_/fullUsagePanel-en.org]]

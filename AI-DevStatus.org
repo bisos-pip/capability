@@ -350,6 +350,11 @@ the walk reported =failed=0=.
 # eval: (setq-local toc-org-max-depth 4)
 # End:
 
+* Records Outside This Repo's Import Chain
+  - <2026-12-24> =README.org= and the panels (=_nodeBase_=, =conceptsAndTerminology=, =materializationLayers=)
+    point to the modelAndTerminology panel's Capabilities section for the terms. Recorded in
+    modelAndTerminology, TODO 3.2: /bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/AI-WorkPlan.org
+
 # Local Variables:
 # eval: (setq-local toc-org-max-depth 4)
 # End:
