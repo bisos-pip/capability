@@ -25,6 +25,7 @@ from bisos.b import b_io
 
 from bisos.capability import cbmProc_seedInfo
 from bisos.capability import cbmVerify
+from bisos.capability import cbaMaterializer
 
 
 ###############################################################################
@@ -227,7 +228,11 @@ class cbm_verify(cs.Cmnd):
             return b_io.eh.badOutcome(cmndOutcome)
         p = _params()
         si = cbmProc_seedInfo.cbmProcSeedInfo
-        record = cbmVerify.leafVerify(p.plantDir, p.capabilityName, si.hereName, si.verifyUnits, si.verifySpec)
+        # A verifySpec may name {materializer}: the check of the variant this leaf materializes.
+        verifySpec = si.verifySpec
+        if verifySpec:
+            verifySpec = verifySpec.replace("{materializer}", cbaMaterializer.materializerOf(p.plantDir))
+        record = cbmVerify.leafVerify(p.plantDir, p.capabilityName, si.hereName, si.verifyUnits, verifySpec)
         path = cbmVerify.verifyWrite(p.plantDir, record)
         for check in record["checks"]:
             print(f"  {'ok  ' if check['ok'] else 'FAIL'} {check['kind']:6} {check['target']}  {check['detail']}")
@@ -364,7 +369,8 @@ def _dispatchCbs(
         return b_io.eh.badOutcome(cmndOutcome)
 
     # --- 3. Subprocess dispatch ---
-    argv = [str(cbsExec), '-i', verb]
+    # The Materializer qualifier: this leaf's branch of the CBM tree, for the CBS to check and select by.
+    argv = [str(cbsExec), f"--materializer={cbaMaterializer.materializerOf(plantDir)}", '-i', verb]
     if extraArgs:
         argv.extend(extraArgs)
     b_io.ann.note(f"[{p.capabilityName}] running: {' '.join(argv)}")

@@ -91,6 +91,7 @@ from pathlib import Path
 from bisos.capability import cba_seed
 from bisos.capability import cbm_csu
 from bisos.capability import cba_sysd_seed
+from bisos.capability import cbaMaterializer
 
 from bisos.basics import pathPlus
 
@@ -108,7 +109,7 @@ def commonParamsSpecify(
     csParams,
 ):
 ####+END:
-    pass
+    cbaMaterializer.commonParamsSpecify(csParams)
 
 ####+BEGIN: b:py3:cs:func/typing :funcName "examples_csu_cba" :funcType "eType" :retType "" :deco "default" :argsList ""
 """ #+begin_org
@@ -219,27 +220,29 @@ class cbs_sbom(cs.Cmnd):
 
         return cmndOutcome.set(opResults=sbom)
 
-####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "cbs_assemble" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "" :argsMin 1 :argsMax 1 :pyInv ""
+####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "cbs_assemble" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "materializer" :argsMin 1 :argsMax 1 :pyInv ""
 """ #+begin_org
-*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<cbs_assemble>>  =verify= argsMin=1 argsMax=1 ro=cli   [[elisp:(org-cycle)][| ]]
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<cbs_assemble>>  =verify= parsOpt=materializer argsMin=1 argsMax=1 ro=cli   [[elisp:(org-cycle)][| ]]
 #+end_org """
 class cbs_assemble(cs.Cmnd):
     cmndParamsMandatory = [ ]
-    cmndParamsOptional = [ ]
+    cmndParamsOptional = [ 'materializer', ]
     cmndArgsLen = {'Min': 1, 'Max': 1,}
 
     @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
     def cmnd(self,
              rtInv: cs.RtInvoker,
              cmndOutcome: b.op.Outcome,
+             materializer: typing.Optional[str]=None,  # Cs Optional Param
              argsList: typing.Optional[list[str]]=None,  # CsArgs
     ) -> b.op.Outcome:
 
         failed = b_io.eh.badOutcome
-        callParamsDict = {}
+        callParamsDict = {'materializer': materializer, }
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, argsList).isProblematic():
             return failed(cmndOutcome)
         cmndArgsSpecDict = self.cmndArgsSpec()
+        materializer = csParam.mappedValue('materializer', materializer)
 ####+END:
         if self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Add myFullName to the cbm directory with a symlink
@@ -247,6 +250,9 @@ class cbs_assemble(cs.Cmnd):
 
         assemble = cba_seed.cbaSeedInfo.assemble
         if assemble is not None:
+            # Only a CBS that declares materializers has an assemble that takes --materializer.
+            if cba_seed.cbaSeedInfo.materializers is not None:
+                assemble = f"""{assemble} --materializer={materializer or cbaMaterializer.DIRECT}"""
             if b.subProc.WOpW(invedBy=self, log=1).bash(
                 f"""{assemble} -i fullUpdate""",
             ).isProblematic():  return(b_io.eh.badOutcome(cmndOutcome))
@@ -324,29 +330,48 @@ class cbs_isMaterialized(cs.Cmnd):
         return cmndOutcome.set(opResults=result)
 
 
-####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "cbs_materialize" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 0 :pyInv ""
+####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "cbs_materialize" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "materializer" :argsMin 0 :argsMax 0 :pyInv ""
 """ #+begin_org
-*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<cbs_materialize>>  =verify= ro=cli   [[elisp:(org-cycle)][| ]]
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<cbs_materialize>>  =verify= parsOpt=materializer ro=cli   [[elisp:(org-cycle)][| ]]
 #+end_org """
 class cbs_materialize(cs.Cmnd):
     cmndParamsMandatory = [ ]
-    cmndParamsOptional = [ ]
+    cmndParamsOptional = [ 'materializer', ]
     cmndArgsLen = {'Min': 0, 'Max': 0,}
 
     @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
     def cmnd(self,
              rtInv: cs.RtInvoker,
              cmndOutcome: b.op.Outcome,
+             materializer: typing.Optional[str]=None,  # Cs Optional Param
     ) -> b.op.Outcome:
 
         failed = b_io.eh.badOutcome
-        callParamsDict = {}
+        callParamsDict = {'materializer': materializer, }
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, None).isProblematic():
             return failed(cmndOutcome)
+        materializer = csParam.mappedValue('materializer', materializer)
 ####+END:
         if self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Add myFullName to the cbm directory with a symlink
         #+end_org """): return(cmndOutcome)
+
+        # The Materializer qualifier: a CBS that declares materializers is materialized only from those
+        # realms of the CBM tree, each with its own seedType (e.g. a performer's units only from site).
+        seedType = cba_seed.cbaSeedInfo.seedType
+        materializers = cba_seed.cbaSeedInfo.materializers
+        if materializers is not None:
+            try:
+                realm = cbaMaterializer.realmOf(materializer)
+            except ValueError as exc:
+                return b_io.eh.problem_usageError_wOp(cmndOutcome, str(exc))
+            if realm not in materializers:
+                return b_io.eh.problem_usageError_wOp(
+                    cmndOutcome,
+                    f"CapabilityDisqualified: materializer={materializer} (realm {realm}); "
+                    f"this CBS is materialized from: {', '.join(materializers)}")
+            seedType = materializers[realm]
+            print(f"materializer={materializer or cbaMaterializer.DIRECT} realm={realm} seedType={seedType}")
 
         materialize = cba_seed.cbaSeedInfo.materialize
         if materialize is not None:
@@ -355,10 +380,10 @@ class cbs_materialize(cs.Cmnd):
             outcome = cbs_sbom().pyCmnd(argsList=[""])
             if outcome.isProblematic():  return(b_io.eh.badOutcome(outcome))
 
-            outcome = cbs_assemble().pyCmnd(argsList=[""])
+            outcome = cbs_assemble().pyCmnd(argsList=[""], materializer=materializer)
             if outcome.isProblematic():  return(b_io.eh.badOutcome(outcome))
 
-            if cba_seed.cbaSeedInfo.seedType == "systemd":
+            if seedType == "systemd":
                 G_myFullName = sys.argv[0]
 
                 if b.subProc.WOpW(invedBy=self, log=1).bash(
@@ -370,25 +395,27 @@ class cbs_materialize(cs.Cmnd):
         return cmndOutcome.set(opResults=materialize)
 
 
-####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "cbs_reMaterialize" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 0 :pyInv ""
+####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "cbs_reMaterialize" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "materializer" :argsMin 0 :argsMax 0 :pyInv ""
 """ #+begin_org
-*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<cbs_reMaterialize>>  =verify= ro=cli   [[elisp:(org-cycle)][| ]]
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<cbs_reMaterialize>>  =verify= parsOpt=materializer ro=cli   [[elisp:(org-cycle)][| ]]
 #+end_org """
 class cbs_reMaterialize(cs.Cmnd):
     cmndParamsMandatory = [ ]
-    cmndParamsOptional = [ ]
+    cmndParamsOptional = [ 'materializer', ]
     cmndArgsLen = {'Min': 0, 'Max': 0,}
 
     @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
     def cmnd(self,
              rtInv: cs.RtInvoker,
              cmndOutcome: b.op.Outcome,
+             materializer: typing.Optional[str]=None,  # Cs Optional Param
     ) -> b.op.Outcome:
 
         failed = b_io.eh.badOutcome
-        callParamsDict = {}
+        callParamsDict = {'materializer': materializer, }
         if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, None).isProblematic():
             return failed(cmndOutcome)
+        materializer = csParam.mappedValue('materializer', materializer)
 ####+END:
         if self.cmndDocStr(f""" #+begin_org
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Add myFullName to the cbm directory with a symlink
@@ -397,7 +424,7 @@ class cbs_reMaterialize(cs.Cmnd):
         outcome = cbmSymlinkToThisCbs().pyCmnd(argsList=["enable"])
         if outcome.isProblematic():  return(b_io.eh.badOutcome(outcome))
 
-        outcome = cbs_materialize().pyCmnd(argsList=[""])
+        outcome = cbs_materialize().pyCmnd(materializer=materializer)
         if outcome.isProblematic():  return(b_io.eh.badOutcome(outcome))
 
         return cmndOutcome.set(opResults=None)

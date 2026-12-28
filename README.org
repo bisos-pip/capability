@@ -81,7 +81,7 @@ referenced =-cbs.pcs= executable and stays put.
 
 ** Files in this package
 
-Framework (existing; ship as-is, don't edit):
+Framework (existing; ship as-is, don't edit --- except the Materializer, below, by decision):
 
 - =cba_seed.py= --- =CbaSeedInfo= singleton + =setup()=
 - =cba_sysd_seed.py= --- =SysdUnit=, =SysdSeedInfo=, sysd flavor
@@ -124,6 +124,25 @@ Verify --- is this platform healthy? (read-only; AI-WorkPlan.org Stage 5):
   address, =nginx -t=, =systemctl --failed=, and a scan of the run's logs; writes
   =/bisos/var/cbm/verify/<date>/report.json= and =report.org= (=latest= -> the newest).
   =fullyMaterialize= ends with it. =sysCbmManage.cs -i verifyCompare= compares the two newest reports.
+
+Materializer --- which branch of the CBM tree requests a materialization (2026-12-28; the term:
+[[file:/bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/_nodeBase_/fullUsagePanel-en.org::Materializer][modelAndTerminology, Materializer]]):
+
+- =cbaMaterializer.py= --- the param =--materializer= (=<bxo>:<realm>/<capabilityType>=, read from the
+  leaf's path by =materializerOf()=; =direct= when not run from a leaf, realm =collective=), =realmOf()=,
+  and =rpycPerfBinding()=: where an rpyc performer binds, from the materializer and the platform's
+  character (loopback on Generic-Public; the site's network on a sited Inner Rim is not implemented yet).
+- =_dispatchCbs= passes =--materializer= to every CBS; =cbm_verify= puts it for ={materializer}= in a
+  leaf's =verifySpec=. Every CBS accepts the param (=cba_csu= declares it) and ignores it unless it
+  declares materializers:
+  #+begin_src python
+  cba_seed.setup(seedType="systemd", sbom="x-sbom.pcs", assemble="x-assemble.cs",
+                 materializers={"site": "systemd", "collective": "induct"})
+  #+end_src
+  Then =cbs_materialize= refuses another realm (CapabilityDisqualified), uses that realm's seedType (units
+  only for =systemd=), and runs =<assemble> --materializer=<value> -i fullUpdate=; the assemble lists
+  =bisos.capability.cbaMaterializer= in its csuList. Exemplars: =siteRegistrars-cbs.pcs= (two leaves,
+  =site/rpyc/= the performer and =collective/rpyc/= the invokers), =facter-cbs.pcs=.
 
 An explicit =cbsSpec= path is used as planted, not resolved: a CBS that is a symlink to a generic,
 spread-planted file (a PALS site's =cbm/pals-cbs.spcs=) runs by its own path, which is how it finds its

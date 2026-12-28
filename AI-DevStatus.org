@@ -26,6 +26,12 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
+- 2026-12-28 (from a bisos-pip/av session, for bisos-pip/facter AI-WorkPlan.org 2.5; not released): *the Materializer*, a CapabilityQualifier (Mohsen's decisions: a param, so =cba_csu.py=
+  and =cba_seed.py= changed despite the non-invasive rule). New =cbaMaterializer.py=; =cba_seed.setup(
+  materializers={realm: seedType})=; =cbs_materialize= / =cbs_assemble= / =cbs_reMaterialize= take
+  =--materializer=; =_dispatchCbs= passes it, =cbm_verify= fills ={materializer}= in a verifySpec. A CBS
+  without materializers is unchanged (tested: facter's and av's accept the param). =tests/verify.sh=:
+  all PASS. Results and the rest: facter's AI-WorkPlan.org 2.5, siteRegistrars' AI-WorkPlan.org.
 - 2026-11-26 (from a bisos-pip/b session): *a verify framework* (AI-WorkPlan.org Stage 5, phase A of
   three: A implementation, done; B PyPI releases; C an end-to-end container run). =cbmVerify.py=,
   =cbm_verify=, =sysCbmManage.cs -i fullyVerify= / =verifyCompare=; =fullyMaterialize= ends with the

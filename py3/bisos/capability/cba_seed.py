@@ -115,6 +115,7 @@ class CbaSeedInfo(object):
             assemble: str | None =None,
             materialize: str | None =None,
             examplesHook: typing.Callable | None =None,
+            materializers: dict[str, str] | None =None,
     ):
         self._seedType = seedType
         self._loader = loader
@@ -122,6 +123,7 @@ class CbaSeedInfo(object):
         self._assemble = assemble
         self._materialize = materialize
         self._examplesHook = examplesHook
+        self._materializers = materializers
 
     @property
     def seedType(self) -> str | None:
@@ -171,6 +173,14 @@ class CbaSeedInfo(object):
     def examplesHook(self, value: typing.Callable | None,):
         self._examplesHook = value
 
+    @property
+    def materializers(self) -> dict[str, str] | None:
+        return self._materializers
+
+    @materializers.setter
+    def materializers(self, value: dict[str, str] | None,):
+        self._materializers = value
+
 
 # A Singleton
 cbaSeedInfo = CbaSeedInfo()
@@ -195,9 +205,13 @@ def setup(
         assemble: str | None = None,
         materialize: str | None = None,
         examplesHook: typing.Callable | None = None,
+        materializers: dict[str, str] | None = None,
 ):
     """ #+begin_org
 ** [[elisp:(org-cycle)][| *DocStr | ]
+*** materializers: the realms of the CBM tree this CBS may be materialized from, each with the seedType
+    to use for it (e.g. {"site": "systemd", "collective": "induct"}). Given, the CBS checks the materializer
+    (CapabilityDisqualified on another realm) and passes --materializer to its assemble. None: neither.
     #+end_org """
     cbaSeedInfo.seedType = seedType
     cbaSeedInfo.loader = loader
@@ -205,6 +219,7 @@ def setup(
     cbaSeedInfo.assemble = assemble
     cbaSeedInfo.materialize = materialize
     cbaSeedInfo.examplesHook  = examplesHook
+    cbaSeedInfo.materializers = materializers
 
 
 ####+BEGIN: b:py3:cs:framework/endOfFile :basedOn "classification"
