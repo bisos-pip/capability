@@ -92,6 +92,7 @@ from bisos.capability import cba_seed
 from bisos.capability import cbm_csu
 from bisos.capability import cba_sysd_seed
 from bisos.capability import cbaMaterializer
+from bisos.capability import cbaPlatformModel
 
 from bisos.basics import pathPlus
 
@@ -372,6 +373,17 @@ class cbs_materialize(cs.Cmnd):
                     f"this CBS is materialized from: {', '.join(materializers)}")
             seedType = materializers[realm]
             print(f"materializer={materializer or cbaMaterializer.DIRECT} realm={realm} seedType={seedType}")
+
+        # The PlatformModel qualifier: a CBS that declares platformModels is materialized only on those.
+        platformModels = cba_seed.cbaSeedInfo.platformModels
+        if platformModels is not None:
+            qualified, model = cbaPlatformModel.qualify(platformModels)
+            if not qualified:
+                return b_io.eh.problem_usageError_wOp(
+                    cmndOutcome,
+                    f"CapabilityDisqualified: platformModel={model}; "
+                    f"this CBS is materialized on: {' '.join(platformModels)}")
+            print(f"platformModel={model} qualifies ({' '.join(platformModels)})")
 
         materialize = cba_seed.cbaSeedInfo.materialize
         if materialize is not None:

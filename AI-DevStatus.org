@@ -26,6 +26,12 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
+- 2026-12-29 (from a bisos-pip/av session, for bisos-pip/dockerProc AI-WorkPlan.org 12.1; not released): the
+  PlatformModel qualifier and pkgd units (Mohsen's decisions; =cba_seed.py=, =cba_csu.py=, =cba_sysd_seed.py=,
+  =cba_sysd_csu.py= changed despite the non-invasive rule). New =cbaPlatformModel.py= (=qualify=);
+  =cba_seed.setup(platformModels=[glob...])=, checked by =cbs_materialize= before the sbom;
+  =cba_sysd_seed.sysdUnitPkgd(name)= (prePackaged: enabled and started, never written). =cbaMaterializer=
+  reads sub-realms: =<bxo>:<realm>[/<subRealm>...]/<machinery>= (=subRealmsOf=). =tests/verify.sh=: 88 PASS.
 - 2026-12-28 (from a bisos-pip/av session, for bisos-pip/facter AI-WorkPlan.org 2.5; not released): *the Materializer*, a CapabilityQualifier (Mohsen's decisions: a param, so =cba_csu.py=
   and =cba_seed.py= changed despite the non-invasive rule). New =cbaMaterializer.py=; =cba_seed.setup(
   materializers={realm: seedType})=; =cbs_materialize= / =cbs_assemble= / =cbs_reMaterialize= take

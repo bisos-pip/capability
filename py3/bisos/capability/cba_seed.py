@@ -116,6 +116,7 @@ class CbaSeedInfo(object):
             materialize: str | None =None,
             examplesHook: typing.Callable | None =None,
             materializers: dict[str, str] | None =None,
+            platformModels: list[str] | None =None,
     ):
         self._seedType = seedType
         self._loader = loader
@@ -124,6 +125,7 @@ class CbaSeedInfo(object):
         self._materialize = materialize
         self._examplesHook = examplesHook
         self._materializers = materializers
+        self._platformModels = platformModels
 
     @property
     def seedType(self) -> str | None:
@@ -181,6 +183,14 @@ class CbaSeedInfo(object):
     def materializers(self, value: dict[str, str] | None,):
         self._materializers = value
 
+    @property
+    def platformModels(self) -> list[str] | None:
+        return self._platformModels
+
+    @platformModels.setter
+    def platformModels(self, value: list[str] | None,):
+        self._platformModels = value
+
 
 # A Singleton
 cbaSeedInfo = CbaSeedInfo()
@@ -206,12 +216,16 @@ def setup(
         materialize: str | None = None,
         examplesHook: typing.Callable | None = None,
         materializers: dict[str, str] | None = None,
+        platformModels: list[str] | None = None,
 ):
     """ #+begin_org
 ** [[elisp:(org-cycle)][| *DocStr | ]
 *** materializers: the realms of the CBM tree this CBS may be materialized from, each with the seedType
     to use for it (e.g. {"site": "systemd", "collective": "induct"}). Given, the CBS checks the materializer
     (CapabilityDisqualified on another realm) and passes --materializer to its assemble. None: neither.
+*** platformModels: glob patterns of the PlatformModels this CBS may be materialized on (e.g. ["pure", "host.*",
+    "guest.*"]; bisos.platform's PlatformModel, detected). Given, cbs_materialize checks the detected model
+    (CapabilityDisqualified otherwise) before anything is installed. None: materialized on any.
     #+end_org """
     cbaSeedInfo.seedType = seedType
     cbaSeedInfo.loader = loader
@@ -220,6 +234,7 @@ def setup(
     cbaSeedInfo.materialize = materialize
     cbaSeedInfo.examplesHook  = examplesHook
     cbaSeedInfo.materializers = materializers
+    cbaSeedInfo.platformModels = platformModels
 
 
 ####+BEGIN: b:py3:cs:framework/endOfFile :basedOn "classification"

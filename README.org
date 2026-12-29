@@ -81,7 +81,8 @@ referenced =-cbs.pcs= executable and stays put.
 
 ** Files in this package
 
-Framework (existing; ship as-is, don't edit --- except the Materializer, below, by decision):
+Framework (existing; ship as-is, don't edit --- except, by decision, the Materializer and, since
+2026-12-29, the PlatformModel qualifier and pkgd units, below):
 
 - =cba_seed.py= --- =CbaSeedInfo= singleton + =setup()=
 - =cba_sysd_seed.py= --- =SysdUnit=, =SysdSeedInfo=, sysd flavor
@@ -128,10 +129,11 @@ Verify --- is this platform healthy? (read-only; AI-WorkPlan.org Stage 5):
 Materializer --- which branch of the CBM tree requests a materialization (2026-12-28; the term:
 [[file:/bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/_nodeBase_/fullUsagePanel-en.org::Materializer][modelAndTerminology, Materializer]]):
 
-- =cbaMaterializer.py= --- the param =--materializer= (=<bxo>:<realm>/<capabilityType>=, read from the
-  leaf's path by =materializerOf()=; =direct= when not run from a leaf, realm =collective=), =realmOf()=,
-  and =rpycPerfBinding()=: where an rpyc performer binds, from the materializer and the platform's
-  character (loopback on Generic-Public; the site's network on a sited Inner Rim is not implemented yet).
+- =cbaMaterializer.py= --- the param =--materializer= (=<bxo>:<realm>[/<subRealm>...]/<machinery>=,
+  read from the leaf's path by =materializerOf()=; =subRealmsOf()=; =direct= when not run from a
+  leaf, realm =collective=), =realmOf()=, and =rpycPerfBinding()=: where an rpyc performer binds,
+  from the materializer and the platform's character (loopback on Generic-Public; the site's network
+  on a sited Inner Rim is not implemented yet).
 - =_dispatchCbs= passes =--materializer= to every CBS; =cbm_verify= puts it for ={materializer}= in a
   leaf's =verifySpec=. Every CBS accepts the param (=cba_csu= declares it) and ignores it unless it
   declares materializers:
@@ -143,6 +145,16 @@ Materializer --- which branch of the CBM tree requests a materialization (2026-1
   only for =systemd=), and runs =<assemble> --materializer=<value> -i fullUpdate=; the assemble lists
   =bisos.capability.cbaMaterializer= in its csuList. Exemplars: =siteRegistrars-cbs.pcs= (two leaves,
   =site/rpyc/= the performer and =collective/rpyc/= the invokers), =facter-cbs.pcs=.
+
+PlatformModel qualifier and pkgd units (2026-12-29; bisos-pip/dockerProc AI-WorkPlan.org 12.1):
+
+- =cbaPlatformModel.py= --- =qualify(patterns)=: whether the PlatformModel detected now
+  (bisos.platform =platformBxo.platformModelDetect()=) matches glob patterns. A CBS declares them,
+  =cba_seed.setup(..., platformModels=["pure", "host.*", "guest.*"])=, and =cbs_materialize= reports
+  CapabilityDisqualified before the sbom on any other platform.
+- =cba_sysd_seed.sysdUnitPkgd(name)= --- a pkgd (prePackaged) unit, whose file comes with an apt
+  package: =sysdUnitsProc= enables and starts it with systemctl, and never writes it. Exemplars:
+  =dockerProc-cbs.pcs=, =kvm-cbs.pcs=.
 
 An explicit =cbsSpec= path is used as planted, not resolved: a CBS that is a symlink to a generic,
 spread-planted file (a PALS site's =cbm/pals-cbs.spcs=) runs by its own path, which is how it finds its

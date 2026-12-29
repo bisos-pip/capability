@@ -35,8 +35,11 @@ from bisos.b import cs
 ###############################################################################
 # Materializer
 #
-# Its value is <bxo>:<realm>/<capabilityType>, read from the leaf's path:
-#   .../bro_rawBisosPlatform/sys/cbm/site/rpyc/siteRegistrars  ->  bro_rawBisosPlatform:site/rpyc
+# Its value is <bxo>:<realm>[/<subRealm>...]/<machinery>, read from the leaf's path: the first component
+# after sys/cbm is the realm, the leaf's parent is the machinery (capabilityType: induct, sysd, hereWeb,
+# hereMail, rpyc), and any components between are sub-realms:
+#   .../bro_rawBisosPlatform/sys/cbm/site/rpyc/siteRegistrars          ->  bro_rawBisosPlatform:site/rpyc
+#   .../bro_rawBisosPlatform/sys/cbm/platform/virt/sysd/dockerProc     ->  bro_rawBisosPlatform:platform/virt/sysd
 # A CBS run directly, not from a leaf, has the materializer "direct", whose realm is collective.
 ###############################################################################
 
@@ -49,7 +52,7 @@ def commonParamsSpecify(
 ) -> None:
     csParams.parDictAdd(
         parName='materializer',
-        parDescription="The branch of the CBM tree that requests this materialization: <bxo>:<realm>/<capabilityType>",
+        parDescription="The branch of the CBM tree that requests this materialization: <bxo>:<realm>[/<subRealm>...]/<machinery>",
         parDataType=None,
         parDefault=None,
         parChoices=[],
@@ -61,25 +64,37 @@ def commonParamsSpecify(
 def materializerOf(
         plantDir: pathlib.Path,
 ) -> str:
-    """The materializer of a CBM leaf, from its resolved directory; DIRECT when it is not under sys/cbm."""
+    """The materializer of a CBM leaf, from its resolved directory; DIRECT when it is not under sys/cbm with at
+    least a realm and a machinery above the leaf."""
     parts = pathlib.Path(plantDir).resolve().parts
     for i in range(1, len(parts) - 3):
         if parts[i] == "sys" and parts[i + 1] == "cbm":
-            return f"{parts[i - 1]}:{parts[i + 2]}/{parts[i + 3]}"
+            return f"{parts[i - 1]}:{'/'.join(parts[i + 2:-1])}"
     return DIRECT
 
 
 def parse(
         materializer: str | None,
 ) -> tuple[str | None, str, str | None]:
-    """(bxo, realm, capabilityType). None and DIRECT give (None, collective, None)."""
+    """(bxo, realm, capabilityType): the machinery, the branch's last component. None and DIRECT give
+    (None, collective, None). The sub-realms between: subRealmsOf."""
     if not materializer or materializer == DIRECT:
         return (None, DIRECT_REALM, None)
     bxo, _, branch = materializer.partition(":")
-    realm, _, capabilityType = branch.partition("/")
-    if not bxo or not realm:
-        raise ValueError(f"materializer={materializer}: not <bxo>:<realm>/<capabilityType>")
-    return (bxo, realm, capabilityType or None)
+    components = branch.split("/")
+    if not bxo or not components[0] or not all(components):
+        raise ValueError(f"materializer={materializer}: not <bxo>:<realm>[/<subRealm>...]/<machinery>")
+    return (bxo, components[0], components[-1] if len(components) > 1 else None)
+
+
+def subRealmsOf(
+        materializer: str | None,
+) -> tuple[str, ...]:
+    """The sub-realms of a materializer: platform/virt/sysd -> (virt,); site/rpyc -> ()."""
+    parse(materializer)
+    if not materializer or materializer == DIRECT:
+        return ()
+    return tuple(materializer.partition(":")[2].split("/")[1:-1])
 
 
 def realmOf(

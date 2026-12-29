@@ -240,13 +240,16 @@ This pattern is called listOfArgs subject to Action.
 *****  [[elisp:(org-cycle)][| *Note:* | ]] Process Each based on actions
         #+end_org """)
 
+        # A pkgd unit's file comes with its package: it is shown, enabled and started, never written.
         def status(subject):
             if b.subProc.Op(outcome=cmndOutcome, log=1).bash(
+f"""systemctl status --no-pager {subject.name}""" if subject.pkgd else
 f"""{subject.seededCs} -i sysdSysUnit status""",
             ).isProblematic():  return(b_io.eh.badOutcome(cmndOutcome))
 
         def ensure(subject):
             if b.subProc.Op(outcome=cmndOutcome, log=1).bash(
+f"""sudo systemctl enable --now {subject.name}""" if subject.pkgd else
 f"""{subject.seededCs} -i sysdSysUnit ensure""",
             ).isProblematic():  return(b_io.eh.badOutcome(cmndOutcome))
 

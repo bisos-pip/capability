@@ -103,11 +103,13 @@ class SysdUnit(object):
             seededCs: str | None =None,            
             func: typing.Callable | None =None,
             osVers: list[str] | None =None,
+            pkgd: bool =False,
     ):
         self._sysdUnitName = name
         self._sysdUnitSeededCs = seededCs
         self._sysdUnitFunc = func
         self._osVers = osVers
+        self._pkgd = pkgd   # prePackaged: the unit file comes with a package; it is enabled, never written
 
     @property
     def name(self) -> str | None:
@@ -132,6 +134,10 @@ class SysdUnit(object):
     @func.setter
     def func(self, value: typing.Callable | None,):
         self._sysdUnitFunc = value
+
+    @property
+    def pkgd(self) -> bool:
+        return self._pkgd
 
 
 ####+BEGIN: b:py3:class/decl :className "SysdSeedInfo" :superClass "object" :comment "Abstraction of the seed Interface" :classType "basic"
@@ -226,6 +232,23 @@ def sysdUnit(
 
     pkg = SysdUnit(name=pkgName, seededCs=seededCs, func=func, osVers=osVers)
     return pkg
+
+####+BEGIN: b:py3:cs:func/typing :funcName "sysdUnitPkgd" :funcType "extTyped" :deco "track"
+""" #+begin_org
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  F-T-extTyped [[elisp:(outline-show-subtree+toggle)][||]] /sysdUnitPkgd/  deco=track  [[elisp:(org-cycle)][| ]]
+#+end_org """
+@cs.track(fnLoc=True, fnEntry=True, fnExit=True)
+def sysdUnitPkgd(
+####+END:
+        unitName: str,
+        osVers: list[str] | None = None,
+) -> SysdUnit:
+    """ #+begin_org
+** [[elisp:(org-cycle)][| *DocStr | ] A pkgd (prePackaged) unit: its unit file comes with an apt package (docker.service,
+libvirtd.service), so no seeded .cs writes it. ensure enables and starts it; status shows it.
+    #+end_org """
+
+    return SysdUnit(name=unitName, osVers=osVers, pkgd=True)
 
 ####+BEGIN: b:py3:cs:func/typing :funcName "setup" :funcType "extTyped" :deco "track"
 """ #+begin_org

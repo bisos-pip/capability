@@ -3,8 +3,8 @@
 # Smoke tests for bisos.capability new files: cbmProc_seedInfo,
 # cbmProc_seed, cbmProc_csu, cbmProc-seed.cs.
 #
-# Non-invasive: does NOT test cba_csu / cba_seed / cba_sysd_seed --- those
-# ship as they are.
+# Also the qualifiers (cbaMaterializer branches, cbaPlatformModel) and pkgd units of
+# cba_sysd_seed; cba_csu's Cmnds themselves are not run here.
 
 # Safety check: must run from a directory named "tests"
 if [[ "$(basename "$PWD")" != "tests" ]]; then
@@ -367,5 +367,37 @@ new = {'generatedAt': 't1', 'verdict': 'fail', 'leaves': [leaf('a', 'fail'), lea
 c = v.compare(old, new)
 check([x.split(':')[0] for x in c['newFailures']] == ['a'] and c['fixed'] == ['b'], 'compare: new failure a, fixed b')
 
+sys.exit(failed)
+"
+
+# --- Materializer branches with sub-realms, the PlatformModel qualifier, pkgd units (2026-12-29) ---
+
+lpDo python3 -c "
+import pathlib, sys
+from bisos.capability import cbaMaterializer as m, cbaPlatformModel as q, cba_sysd_seed as s
+failed = 0
+def check(ok, msg):
+    global failed
+    print(f'  [PASS] {msg}' if ok else f'  [FAIL] {msg}'); failed += 0 if ok else 1
+
+base = pathlib.Path('/tmp/noSuch/bro_x/sys/cbm')
+check(m.materializerOf(base / 'site/rpyc/siteRegistrars') == 'bro_x:site/rpyc', 'materializerOf: realm/machinery')
+v = m.materializerOf(base / 'platform/virt/sysd/dockerProc')
+check(v == 'bro_x:platform/virt/sysd', 'materializerOf: realm/subRealm/machinery')
+check(m.parse(v) == ('bro_x', 'platform', 'sysd') and m.subRealmsOf(v) == ('virt',), 'parse and subRealmsOf a sub-realm branch')
+check(m.subRealmsOf('bro_x:site/rpyc') == () and m.subRealmsOf(None) == (), 'no sub-realms in a two-level branch, nor direct')
+try:
+    m.parse('bro_x:platform//sysd'); check(False, 'an empty component is refused')
+except ValueError:
+    check(True, 'an empty component is refused')
+
+check(q.qualify(['pure', 'host.*', 'guest.*'], model='guest.kvm') == (True, 'guest.kvm'), 'qualify: guest.kvm for dockerProc')
+check(q.qualify(['pure', 'host.*', 'guest.*'], model='container.docker.sysd')[0] is False, 'qualify: a container is disqualified')
+check(q.qualify(['pure', 'host.kvm'], model='guest.kvm')[0] is False, 'qualify: a guest is disqualified for kvm')
+check(q.qualify(['pure'])[1] != '', 'qualify: the model detected here is named')
+
+u = s.sysdUnitPkgd('docker.service')
+check(u.pkgd and u.name == 'docker.service' and u.seededCs is None, 'sysdUnitPkgd: a pkgd unit, no seeded .cs')
+check(s.sysdUnit('x.service', 'x-sysd.pcs').pkgd is False, 'sysdUnit: not pkgd')
 sys.exit(failed)
 "
