@@ -26,6 +26,17 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
+- 2026-12-29, later (from a bisos-pip/av session; not released): =cba_groups.py= (new, additive): a
+  capability adds its supplementary groups to the platform accounts (bisos.banna =platformAccts=), in place
+  of bsip's central =supplementaryGroupsList=; first users dockerProc (docker) and kvm (libvirt, kvm).
+  =tests/verify.sh= 91 PASS. AI-WorkPlan.org Stage 6, 6.1.
+- 2026-12-29, later (from a bisos-pip/av session, for bisos-pip/cmdb AI-WorkPlan.org 3.2; not released):
+  =sysCbmManage_csu.cbmDispatch= (=fullyMaterialize=) also walks =laterWalkRoots= after =pals=: =site/=,
+  then =collective/rpyc=, then =platform/=; =verifyWalkRoots= (=fullyVerify=) has them too. Tested:
+  =tests/verify.sh= 88 PASS; a =fullyVerify= here reaches the seven new leaves (all skip: gate
+  =available=).
+  Then =earlierWalkRoots= (=collective/induct=, =collective/sysd=), before =collective/hereWeb=: =collective/sysd=
+  holds postgres, the server of airflow and netbox (bisos-pip/postgres AI-WorkPlan.org 1.4). 88 PASS again.
 - 2026-12-29 (from a bisos-pip/av session, for bisos-pip/dockerProc AI-WorkPlan.org 12.1; not released): the
   PlatformModel qualifier and pkgd units (Mohsen's decisions; =cba_seed.py=, =cba_csu.py=, =cba_sysd_seed.py=,
   =cba_sysd_csu.py= changed despite the non-invasive rule). New =cbaPlatformModel.py= (=qualify=);

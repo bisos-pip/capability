@@ -245,10 +245,13 @@ This pattern is called listOfArgs subject to Action.
         # First collective/induct: non-service capabilities, in the order of its ftoBranchProc.spcs ---
         # Emacs from source and Blee, then lcnt. Before the web: a site's LaTeX pages need lcnt's HeVeA.
         # Each CBM should still bring what it needs itself; this order is not to be relied upon.
-        inductRoot = "/bisos/platform/sys/cbm/collective/induct"
-        if os.path.isfile(os.path.join(inductRoot, "ftoBranchProc.spcs")):
+        # Then collective/sysd: services every machine runs that are not web services of their own ---
+        # postgres, the server of collective/hereWeb's airflow and site/hereWeb's netbox.
+        for root in earlierWalkRoots:
+            if not os.path.isfile(os.path.join(root, "ftoBranchProc.spcs")):
+                continue
             for cmndName in ('cbm_status', 'cbm_materialize'):
-                if b.subProc.WOpW(invedBy=self, cd=inductRoot, log=1).bash(
+                if b.subProc.WOpW(invedBy=self, cd=root, log=1).bash(
                     f"""./ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName='{cmndName}'""",
                 ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
 
@@ -271,19 +274,44 @@ This pattern is called listOfArgs subject to Action.
                     f"""./ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName='{cmndName}'""",
                 ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
 
+        # Then the rest of the system's tree, each from its own branch file (bisos-pip/cmdb AI-WorkPlan.org
+        # 3.2): site/ (its rpyc performers, then its web services: after collective/hereWeb's nginx), then
+        # collective/rpyc (the invokers, after the site's performers), then platform/ (virt: the engines,
+        # then the images built with them; nothing above depends on it). A leaf whose CBS does not qualify
+        # on this PlatformModel reports CapabilityDisqualified and installs nothing.
+        for root in laterWalkRoots:
+            if not os.path.isfile(os.path.join(root, "ftoBranchProc.spcs")):
+                continue
+            for cmndName in ('cbm_status', 'cbm_materialize'):
+                if b.subProc.WOpW(invedBy=self, cd=root, log=1).bash(
+                    f"""./ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName='{cmndName}'""",
+                ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
+
         return cmndOutcome.set(
             opError=b.op.OpError.Success,
             opResults=None,
         )
 
 
+# The walk roots before collective/hereWeb, in cbmDispatch's order.
+earlierWalkRoots = [
+    "/bisos/platform/sys/cbm/collective/induct",
+    "/bisos/platform/sys/cbm/collective/sysd",
+]
+
+# The walk roots after pals, in cbmDispatch's order.
+laterWalkRoots = [
+    "/bisos/platform/sys/cbm/site",
+    "/bisos/platform/sys/cbm/collective/rpyc",
+    "/bisos/platform/sys/cbm/platform",
+]
+
 # The walk roots of a full materialization, in cbmDispatch's order, and how each one's branch file
-# is reached there: hereWeb by the ftoBranchProc.spcs on PATH, pals and induct by their own.
-verifyWalkRoots = [
-    ("/bisos/platform/sys/cbm/collective/induct", "./ftoBranchProc.spcs"),
+# is reached there: hereWeb by the ftoBranchProc.spcs on PATH, the others by their own.
+verifyWalkRoots = [(root, "./ftoBranchProc.spcs") for root in earlierWalkRoots] + [
     ("/bisos/platform/sys/cbm/collective/hereWeb", "ftoBranchProc.spcs"),
     ("/bisos/platform/sys/cbm/pals", "./ftoBranchProc.spcs"),
-]
+] + [(root, "./ftoBranchProc.spcs") for root in laterWalkRoots]
 
 
 ####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "fullyVerify" :extent "verify" :comment "is this platform healthy?" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 9999 :pyInv ""

@@ -868,6 +868,53 @@ bisos.b Stage 4; a second run; the comparison is that stage's test (bisos-pip/b 
 
 ** -
 
+* Stage 6: Capability Groups for the Platform Accounts
+
+<<Stage 6>>
+
+Goal: the supplementary groups a capability brings (docker, libvirt, kvm; later qmail, dovecot) are added
+by that capability's CBM, as needed, instead of centrally by bsip's =bisosAccounts_lib.sh=
+(=supplementaryGroupsList=, kept for now). The accounts that get them are the platform accounts, from
+bisos.banna (Mohsen, 2026-12-29).
+
+* Stage 6 TODOs
+** +
+** TODO [#A] <<6.1>> Capability groups: banna's platform accounts, =cba_groups=, dockerProc and kvm  :aiAndMe:
+SCHEDULED: <2026-12-29 Tue>
+:PROPERTIES:
+:ORIGIN: Mohsen
+:REPO: this, bisos-pip/banna, bisos-pip/dockerProc, bisos-pip/kvm, bxGenesis/start
+:FOUND: <2026-12-29 Tue>
+:END:
+Decided with Mohsen: the accounts are bisos and bystar, as a list in banna (names and roles only, no
+uid/gid); package groups move to the CBM that installs the package, the Debian base groups (adm, dialout,
+audio, video, ...) stay central; =bisosAccounts_lib.sh= keeps its lists for now; the mail groups go to the
+hereMail CBMs later.
+----- AI Results: ------
+<2026-12-29 Tue> (from a bisos-pip/av session):
+- bisos.banna =platformAccts.py= (new): =PlatformAcctInfo= (acctName, roles), =bisos= and =bystar= with the
+  role =capabilityGroups=; =capabilityGroupsAccts()= = =['bisos', 'bystar']=. =bannaInfo.cs -i
+  bannaPlatformAccts= lists them and whether each exists here.
+- bisos.capability =cba_groups.py= (new, additive): =groupsAdd(groups, accts)= (=sudo gpasswd -a= where not a
+  member; a missing group is a problem, an absent account is skipped) and =groupsCheck(groups, accts)=
+  (read-only, by =/etc/group=, the primary group counting; "effective after its next login" when the
+  calling process lacks a group it is a member of). The accounts are passed in: capability does not
+  depend on banna.
+- dockerProc: =dockerProcCbsInfo.groups= = =["docker"]=; =dockerProc-assemble.cs= =groupsUpdate= and =groupsCheck=;
+  =fullUpdate= adds the groups before =toolchainCheck=, =fullVerify= checks them.
+- kvm: =kvmInfo.groups= (libvirt, kvm) now added, not only reported; =kvm-assemble.cs= =groupsUpdate=,
+  =groupsCheck=; =fullUpdate= adds them after =toolchainCheck=; =fullVerify= checks them; =requirementsCheck= no
+  longer reports them.
+- The earlier decisions ("not put in the docker group", "the groups are not the capability's") are
+  replaced in dockerProc's and kvm's DevStatus, README and Info, and in the catalog.
+Tested here: =tests/verify.sh= 91 PASS (three new =cba_groups= checks); =groupsAdd= where both accounts are
+already members (no change); =bannaPlatformAccts=; dockerProc's and kvm's =groupsCheck= (docker and libvirt
+missing here, bisos and bystar not in kvm: as expected in a container without them).
+Not done: a real add on a box (=cbm_materialize= of dockerProc and kvm); a fresh login there to see the
+groups take effect. dockerProc's requirements lack bisos.banna (and bisos.capability), kvm's lack
+bisos.banna: =requirements.txt= / =setup.py= are Mohsen's. containerImages is unchanged (to revisit).
+** -
+
 * Known Limitations Carried Forward
 
 - *g_csMain exit-code propagation.* =bisos.b.cs.main.g_csMain= currently

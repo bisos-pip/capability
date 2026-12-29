@@ -374,7 +374,8 @@ sys.exit(failed)
 
 lpDo python3 -c "
 import pathlib, sys
-from bisos.capability import cbaMaterializer as m, cbaPlatformModel as q, cba_sysd_seed as s
+from bisos.capability import cbaMaterializer as m, cbaPlatformModel as q, cba_sysd_seed as s, cba_groups as g
+import grp, os, pwd
 failed = 0
 def check(ok, msg):
     global failed
@@ -399,5 +400,11 @@ check(q.qualify(['pure'])[1] != '', 'qualify: the model detected here is named')
 u = s.sysdUnitPkgd('docker.service')
 check(u.pkgd and u.name == 'docker.service' and u.seededCs is None, 'sysdUnitPkgd: a pkgd unit, no seeded .cs')
 check(s.sysdUnit('x.service', 'x-sysd.pcs').pkgd is False, 'sysdUnit: not pkgd')
+
+me = pwd.getpwuid(os.getuid()).pw_name
+myGroup = grp.getgrgid(os.getgid()).gr_name
+check(g.groupsCheck([myGroup], [me]) == [], 'cba_groups: the primary group counts as membership')
+check(g.groupsCheck(['noSuchGroupHere'], [me]) == ['group noSuchGroupHere missing'], 'cba_groups: a missing group is a problem')
+check(g.groupsCheck([myGroup], ['noSuchAcctHere']) == [], 'cba_groups: an absent account is not checked')
 sys.exit(failed)
 "
