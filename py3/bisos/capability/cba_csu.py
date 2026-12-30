@@ -134,6 +134,7 @@ def examples_csu_cba(
     cmnd('cbs_load',  args="", comment=f" # Identify The Loader")
     cmnd('cbs_sbom',  args="", comment=f" # Execute the sbom script of seeded")
     cmnd('cbs_assemble',  args="", comment=f" # Execute assemble script of seeded")
+    cmnd('cbs_qualify',  args="", comment=f" # Would cbs_materialize go ahead here? (read-only)")
     cmnd('cbs_isMaterialized',  args="", comment=f" # Is the capability running?")
     cmnd('cbs_materialize',  args="", comment=f" # Materialize the Specification")
     cmnd('cbs_reMaterialize',  args="", comment=f" # Enable + Materialize")
@@ -357,33 +358,11 @@ class cbs_materialize(cs.Cmnd):
 ** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Add myFullName to the cbm directory with a symlink
         #+end_org """): return(cmndOutcome)
 
-        # The Materializer qualifier: a CBS that declares materializers is materialized only from those
-        # realms of the CBM tree, each with its own seedType (e.g. a performer's units only from site).
-        seedType = cba_seed.cbaSeedInfo.seedType
-        materializers = cba_seed.cbaSeedInfo.materializers
-        if materializers is not None:
-            try:
-                realm = cbaMaterializer.realmOf(materializer)
-            except ValueError as exc:
-                return b_io.eh.problem_usageError_wOp(cmndOutcome, str(exc))
-            if realm not in materializers:
-                return b_io.eh.problem_usageError_wOp(
-                    cmndOutcome,
-                    f"CapabilityDisqualified: materializer={materializer} (realm {realm}); "
-                    f"this CBS is materialized from: {', '.join(materializers)}")
-            seedType = materializers[realm]
-            print(f"materializer={materializer or cbaMaterializer.DIRECT} realm={realm} seedType={seedType}")
-
-        # The PlatformModel qualifier: a CBS that declares platformModels is materialized only on those.
-        platformModels = cba_seed.cbaSeedInfo.platformModels
-        if platformModels is not None:
-            qualified, model = cbaPlatformModel.qualify(platformModels)
-            if not qualified:
-                return b_io.eh.problem_usageError_wOp(
-                    cmndOutcome,
-                    f"CapabilityDisqualified: platformModel={model}; "
-                    f"this CBS is materialized on: {' '.join(platformModels)}")
-            print(f"platformModel={model} qualifies ({' '.join(platformModels)})")
+        verdict, seedType, lines = qualification(materializer)
+        if verdict != "ok":
+            return b_io.eh.problem_usageError_wOp(cmndOutcome, lines[-1])
+        for line in lines:
+            print(line)
 
         materialize = cba_seed.cbaSeedInfo.materialize
         if materialize is not None:
@@ -405,6 +384,76 @@ class cbs_materialize(cs.Cmnd):
             print("Blank materialize")
 
         return cmndOutcome.set(opResults=materialize)
+
+
+def qualification(
+        materializer: str | None,
+) -> tuple[str, str, list[str]]:
+    """(verdict, seedType, lines): the qualifiers cbs_materialize checks before anything is installed.
+    verdict is "ok", "disqualified" (CapabilityDisqualified, the last line says why) or "error" (a bad
+    materializer, the last line says why). On ok, the lines say what qualified."""
+    lines = []
+    # The Materializer qualifier: a CBS that declares materializers is materialized only from those
+    # realms of the CBM tree, each with its own seedType (e.g. a performer's units only from site).
+    seedType = cba_seed.cbaSeedInfo.seedType
+    materializers = cba_seed.cbaSeedInfo.materializers
+    if materializers is not None:
+        try:
+            realm = cbaMaterializer.realmOf(materializer)
+        except ValueError as exc:
+            return ("error", seedType, [str(exc)])
+        if realm not in materializers:
+            return ("disqualified", seedType,
+                    [f"CapabilityDisqualified: materializer={materializer} (realm {realm}); "
+                     f"this CBS is materialized from: {', '.join(materializers)}"])
+        seedType = materializers[realm]
+        lines.append(f"materializer={materializer or cbaMaterializer.DIRECT} realm={realm} seedType={seedType}")
+
+    # The PlatformModel qualifier: a CBS that declares platformModels is materialized only on those.
+    platformModels = cba_seed.cbaSeedInfo.platformModels
+    if platformModels is not None:
+        qualified, model = cbaPlatformModel.qualify(platformModels)
+        if not qualified:
+            return ("disqualified", seedType,
+                    [f"CapabilityDisqualified: platformModel={model}; "
+                     f"this CBS is materialized on: {' '.join(platformModels)}"])
+        lines.append(f"platformModel={model} qualifies ({' '.join(platformModels)})")
+    return ("ok", seedType, lines)
+
+
+####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "cbs_qualify" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "materializer" :argsMin 0 :argsMax 0 :pyInv ""
+""" #+begin_org
+*  _[[elisp:(blee:menu-sel:outline:popupMenu)][±]]_ _[[elisp:(blee:menu-sel:navigation:popupMenu)][Ξ]]_ [[elisp:(outline-show-branches+toggle)][|=]] [[elisp:(bx:orgm:indirectBufOther)][|>]] *[[elisp:(blee:ppmm:org-mode-toggle)][|N]]*  CmndSvc-   [[elisp:(outline-show-subtree+toggle)][||]] <<cbs_qualify>>  =verify= parsOpt=materializer ro=cli   [[elisp:(org-cycle)][| ]]
+#+end_org """
+class cbs_qualify(cs.Cmnd):
+    cmndParamsMandatory = [ ]
+    cmndParamsOptional = [ 'materializer', ]
+    cmndArgsLen = {'Min': 0, 'Max': 0,}
+
+    @cs.track(fnLoc=True, fnEntry=True, fnExit=True)
+    def cmnd(self,
+             rtInv: cs.RtInvoker,
+             cmndOutcome: b.op.Outcome,
+             materializer: typing.Optional[str]=None,  # Cs Optional Param
+    ) -> b.op.Outcome:
+
+        failed = b_io.eh.badOutcome
+        callParamsDict = {'materializer': materializer, }
+        if self.invocationValidate(rtInv, cmndOutcome, callParamsDict, None).isProblematic():
+            return failed(cmndOutcome)
+        materializer = csParam.mappedValue('materializer', materializer)
+####+END:
+        if self.cmndDocStr(f""" #+begin_org
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]]  Read-only: would cbs_materialize go ahead here? The Materializer and
+PlatformModel qualifiers, checked as cbs_materialize checks them, and nothing installed. The last line
+is "qualify: ok", "qualify: disqualified <why>" or "qualify: error <why>"; read it, not the exit code.
+        #+end_org """): return(cmndOutcome)
+
+        verdict, _, lines = qualification(materializer)
+        for line in lines[:-1] if verdict != "ok" else lines:
+            print(line)
+        print(f"qualify: {verdict}" + (f" {lines[-1]}" if verdict != "ok" else ""))
+        return cmndOutcome.set(opResults=verdict)
 
 
 ####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "cbs_reMaterialize" :comment "" :extent "verify" :ro "cli" :parsMand "" :parsOpt "materializer" :argsMin 0 :argsMax 0 :pyInv ""

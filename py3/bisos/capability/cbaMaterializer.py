@@ -38,7 +38,7 @@ from bisos.b import cs
 # Its value is <bxo>:<realm>[/<subRealm>...]/<machinery>, read from the leaf's path: the first component
 # after sys/cbm is the realm, the leaf's parent is the machinery (capabilityType: induct, sysd, hereWeb,
 # hereMail, rpyc), and any components between are sub-realms:
-#   .../bro_rawBisosPlatform/sys/cbm/site/rpyc/siteRegistrars          ->  bro_rawBisosPlatform:site/rpyc
+#   .../bro_rawBisosPlatform/sys/cbm/site/rpyc/siteRegistrarsPerf      ->  bro_rawBisosPlatform:site/rpyc
 #   .../bro_rawBisosPlatform/sys/cbm/platform/virt/sysd/dockerProc     ->  bro_rawBisosPlatform:platform/virt/sysd
 # A CBS run directly, not from a leaf, has the materializer "direct", whose realm is collective.
 ###############################################################################

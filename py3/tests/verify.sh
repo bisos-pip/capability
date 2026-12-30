@@ -406,5 +406,16 @@ myGroup = grp.getgrgid(os.getgid()).gr_name
 check(g.groupsCheck([myGroup], [me]) == [], 'cba_groups: the primary group counts as membership')
 check(g.groupsCheck(['noSuchGroupHere'], [me]) == ['group noSuchGroupHere missing'], 'cba_groups: a missing group is a problem')
 check(g.groupsCheck([myGroup], ['noSuchAcctHere']) == [], 'cba_groups: an absent account is not checked')
+
+# A disqualified CBS: its own verdict, not a fail (2026-12-30)
+from bisos.capability import cbmVerify as v, cba_csu as c
+mq = v.QUALIFY_RE.match('qualify: disqualified CapabilityDisqualified: platformModel=container.docker.sysd; x')
+check(mq and mq.group(1) == 'disqualified' and mq.group(2).startswith('CapabilityDisqualified'), 'QUALIFY_RE reads a disqualified line')
+check(v.cbsQualify('/noSuch/x-cbs.pcs', 'direct')[0] == 'unknown', 'cbsQualify: a CBS that cannot run is unknown')
+check(hasattr(c, 'cbs_qualify') and callable(c.qualification), 'cbs_qualify and qualification() present')
+rec = v._withRcAgreement({'materializeRc': 0, 'verdict': 'disqualified'})
+check(rec['rcAgrees'] is None, 'disqualified is not masked')
+rep = v.report([{'verdict': 'ok', 'capabilityName': 'a'}, {'verdict': 'disqualified', 'capabilityName': 'b'}], [], [], [])
+check(rep['verdict'] == 'ok' and rep['counts'].get('disqualified') == 1, 'report: disqualified does not fail the platform')
 sys.exit(failed)
 "

@@ -26,6 +26,11 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
+- 2026-12-30 (from a bisos-pip/av session; not released): disqualified is a verdict. =cbs_qualify=
+  (=cba_csu.py=, read-only, from =qualification()=, which =cbs_materialize= now uses too);
+  =_dispatchCbs= skips a disqualified leaf with status =disqualified: <why>=; =cbm_verify= gives
+  =disqualified=, not a fail. =fullyMaterialize= ends with =fullyVerify=, then =snapshotLeaves=
+  (platform.internal) again. =tests/verify.sh= 96 PASS. AI-WorkPlan.org 5.8.
 - 2026-12-29, later (from a bisos-pip/av session; not released): =cba_groups.py= (new, additive): a
   capability adds its supplementary groups to the platform accounts (bisos.banna =platformAccts=), in place
   of bsip's central =supplementaryGroupsList=; first users dockerProc (docker) and kvm (libvirt, kvm).

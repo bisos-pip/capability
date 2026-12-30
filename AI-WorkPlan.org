@@ -865,6 +865,43 @@ bisos.b Stage 4; a second run; the comparison is that stage's test (bisos-pip/b 
   served here: csPlayerPerf's page shows "fail (masked)". The Gatsby copy is not changed.
 - Lag: the site is built in the hereWeb walk, before the verify of the same run, so it shows the
   previous report until =platform-assemble.cs -i siteBuild= runs again.
+- Later (2026-12-30): the lag is gone; =fullyMaterialize= builds the site again after its =fullyVerify= (5.8).
+
+** TODO [#A] <<5.8>> Disqualified as a verdict; platform.internal shows the whole walk  :aiAndMe:
+SCHEDULED: <2026-12-30 Wed>
+:PROPERTIES:
+:ORIGIN: Mohsen
+:REPO: this, bxObjects/bro_rawBisos, bxGenesis/start
+:FOUND: <2026-12-30 Wed>
+:END:
+platform.internal's Capabilities tab, the place to see the CBMs' state, was out of date: no
+"disqualified", no =platform/= branch, and netbox.internal "no vhost". Dig deeper and fix (Mohsen).
+----- AI Results: ------
+<2026-12-30 Wed> (from a bisos-pip/av session). Found four causes and fixed them:
+- Disqualified was recorded nowhere: =cbs_materialize= refuses with CapabilityDisqualified but exits 0,
+  so =cbmProc.status= said =ran: cbs_materialize ok= and =fullyVerify= said "fail (masked)" for dockerProc
+  and kvm in a container. Now: =cba_csu.qualification()= (both qualifiers, out of =cbs_materialize=) and
+  a read-only =cbs_qualify= (last line =qualify: ok|disqualified|error <why>=); =_dispatchCbs= asks it
+  before =cbs_materialize= / =cbs_reMaterialize= and writes =disqualified: <why>= and skips; =cbm_verify=
+  asks it (=cbmVerify.cbsQualify()=) for the new verdict =disqualified=, which does not fail the report.
+- netbox "no vhost": the site's snapshot is taken in =collective/hereWeb=, before =site/hereWeb/netbox=
+  is materialized. =fullyMaterialize= now ends: =fullyVerify=, then =snapshotLeaves= (the platform leaf)
+  materialized again.
+- The =platform/virt/...= leaves (four deep) were never found: =platformCapabilities.py= globbed three
+  levels and the routes were =[realm]/[type]/[name]=. Now any depth, a =group= per leaf, walk order, and
+  =pages/capabilities/[...path].astro= (bro_rawBisos =web/astro=, its AI-DevStatus.org).
+- "Last outcome" read the in-leaf =cbmProc.status=, frozen since the move to =/bisos/var/cbm/=
+  (2026-11-24). Now =statusRead=; the 22 stale, gitignored in-leaf files are removed.
+Tested here (a container): =tests/verify.sh= 96 PASS (five new); =cbs_qualify= on dockerProc, kvm,
+containerImages (disqualified), av (ok), facter with three materializers (ok); =cbm_verify= at the
+dockerProc and kvm leaves (disqualified) and av (ok); =cbm_materialize= on a throwaway enabled leaf
+pointing at dockerProc's CBS (skipped, status =disqualified: ...=; removed after); =fullyVerify=
+(=disqualified 2, fail 4, ok 22, skip 2, unchecked 1=; masked only csPlayerPerf; the four fails are
+older); =siteBuild= (50 pages) and platform.internal serving =/capabilities/platform/virt/sysd/kvm/=
+with =disqualified=. The first =siteBuild= crashed in Rolldown ("global thread pool has not been
+initialized", EAGAIN on 96 CPUs); =RAYON_NUM_THREADS=8= built it.
+Not done: a full =fullyMaterialize= (the end-of-run rebuild is untested); a box or VM, where dockerProc
+and kvm qualify; a release of bisos.capability (other hosts need it for all but the site's part).
 
 ** -
 

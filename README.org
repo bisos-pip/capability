@@ -126,7 +126,11 @@ Verify --- is this platform healthy? (read-only; AI-WorkPlan.org Stage 5):
 - =sysCbmManage.cs -i fullyVerify [logs]= --- every leaf, plus every =.internal= name resolving to its
   address, =nginx -t=, =systemctl --failed=, and a scan of the run's logs; writes
   =/bisos/var/cbm/verify/<date>/report.json= and =report.org= (=latest= -> the newest).
-  =fullyMaterialize= ends with it. =sysCbmManage.cs -i verifyCompare= compares the two newest reports.
+  =fullyMaterialize= ends with it, then materializes its =snapshotLeaves= again (=platform.internal=), so
+  their sites show the whole walk and this run's report. =sysCbmManage.cs -i verifyCompare= compares the
+  two newest reports.
+- Verdicts: =ok=, =fail=, =skip= (gate not enabled), =disqualified= (enabled, but its CBS does not qualify
+  here: not a failure), =unchecked= (nothing declared to check), =notRun= (the walk did not reach it).
 
 Materializer --- which branch of the CBM tree requests a materialization (2026-12-28; the term:
 [[file:/bisos/git/bxRepos/blee-binders/bisos-core/modelAndTerminology/_nodeBase_/fullUsagePanel-en.org::Materializer][modelAndTerminology, Materializer]]):
@@ -145,8 +149,10 @@ Materializer --- which branch of the CBM tree requests a materialization (2026-1
   #+end_src
   Then =cbs_materialize= refuses another realm (CapabilityDisqualified), uses that realm's seedType (units
   only for =systemd=), and runs =<assemble> --materializer=<value> -i fullUpdate=; the assemble lists
-  =bisos.capability.cbaMaterializer= in its csuList. Exemplars: =siteRegistrars-cbs.pcs= (two leaves,
-  =site/rpyc/= the performer and =collective/rpyc/= the invokers), =facter-cbs.pcs=.
+  =bisos.capability.cbaMaterializer= in its csuList. Exemplars: =facterPerf-cbs.pcs= (collective and
+  site), =siteRegistrarsPerf-cbs.pcs= (site only), =siteRegistrarsInv-cbs.pcs= (collective only). An rpyc
+  performer and its invokers are two capabilities, =<name>Perf= and =<name>Inv=, each with its own CBS,
+  assemble and leaf (2026-12-30); the Materializer binds a Perf, it does not tell Perf from Inv.
 
 PlatformModel qualifier and pkgd units (2026-12-29; bisos-pip/dockerProc AI-WorkPlan.org 12.1):
 
@@ -154,6 +160,11 @@ PlatformModel qualifier and pkgd units (2026-12-29; bisos-pip/dockerProc AI-Work
   (bisos.platform =platformBxo.platformModelDetect()=) matches glob patterns. A CBS declares them,
   =cba_seed.setup(..., platformModels=["pure", "host.*", "guest.*"])=, and =cbs_materialize= reports
   CapabilityDisqualified before the sbom on any other platform.
+- =cbs_qualify= (=cba_csu.py=; 2026-12-30) --- read-only: both qualifiers, as =cbs_materialize= checks
+  them (=qualification()=), with a last line =qualify: ok|disqualified|error <why>=. =_dispatchCbs= asks it
+  before =cbs_materialize= and =cbs_reMaterialize=: a disqualified leaf is skipped, as a closed gate is,
+  and its =cbmProc.status= says =disqualified: <why>= (=cbs_materialize= exits 0 even when it refuses, so
+  the status said =ok=). =cbm_verify= asks it too (=cbmVerify.cbsQualify()=): verdict =disqualified=.
 - =cba_sysd_seed.sysdUnitPkgd(name)= --- a pkgd (prePackaged) unit, whose file comes with an apt
   package: =sysdUnitsProc= enables and starts it with systemctl, and never writes it. Exemplars:
   =dockerProc-cbs.pcs=, =kvm-cbs.pcs=.

@@ -232,7 +232,16 @@ class cbm_verify(cs.Cmnd):
         verifySpec = si.verifySpec
         if verifySpec:
             verifySpec = verifySpec.replace("{materializer}", cbaMaterializer.materializerOf(p.plantDir))
-        record = cbmVerify.leafVerify(p.plantDir, p.capabilityName, si.hereName, si.verifyUnits, verifySpec)
+        # Whether this leaf's CBS qualifies here: a disqualified one installed nothing, by design.
+        qualify = None
+        if cbmProc_seedInfo.controlRead(p.plantDir) == cbmProc_seedInfo.ControlState.Enabled:
+            try:
+                qualify = cbmVerify.cbsQualify(str(cbmProc_seedInfo.resolveCbsSpec()),
+                                               cbaMaterializer.materializerOf(p.plantDir))
+            except ValueError as exc:
+                qualify = ("unknown", str(exc))
+        record = cbmVerify.leafVerify(p.plantDir, p.capabilityName, si.hereName, si.verifyUnits, verifySpec,
+                                      qualify=qualify)
         path = cbmVerify.verifyWrite(p.plantDir, record)
         for check in record["checks"]:
             print(f"  {'ok  ' if check['ok'] else 'FAIL'} {check['kind']:6} {check['target']}  {check['detail']}")
@@ -368,9 +377,23 @@ def _dispatchCbs(
         b_io.eh.problem_usageError(str(exc))
         return b_io.eh.badOutcome(cmndOutcome)
 
+    # --- 2b. The CBS's qualifiers (PlatformModel, Materializer): a CBS that does not qualify here is
+    # skipped, as a closed gate is, and the status says why. cbs_materialize would refuse it anyway,
+    # but it exits 0 (g_csMain), so the status would say "ok".
+    materializer = cbaMaterializer.materializerOf(plantDir)
+    if verb in ('cbs_materialize', 'cbs_reMaterialize'):
+        qualifyVerdict, why = cbmVerify.cbsQualify(str(cbsExec), materializer)
+        if qualifyVerdict == "disqualified":
+            cbmProc_seedInfo.statusWrite(plantDir, f"disqualified: {why} (at {verb})")
+            b_io.ann.write(f"[{p.capabilityName}] {verb} skipped: {why}")
+            return cmndOutcome.set(
+                opError=b.op.OpError.Success,
+                opResults=f"disqualified: {why}",
+            )
+
     # --- 3. Subprocess dispatch ---
     # The Materializer qualifier: this leaf's branch of the CBM tree, for the CBS to check and select by.
-    argv = [str(cbsExec), f"--materializer={cbaMaterializer.materializerOf(plantDir)}", '-i', verb]
+    argv = [str(cbsExec), f"--materializer={materializer}", '-i', verb]
     if extraArgs:
         argv.extend(extraArgs)
     b_io.ann.note(f"[{p.capabilityName}] running: {' '.join(argv)}")

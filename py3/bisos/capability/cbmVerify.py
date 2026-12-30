@@ -21,7 +21,7 @@
 ####+END:
 
 if 'csInfo' not in globals(): import typing ; csInfo: typing.Dict[str, typing.Any] = { 'moduleName': ['loadAs'], }
-csInfo['version'] = '202611260001'
+csInfo['version'] = '202612300001'
 csInfo['status']  = 'inDev'
 
 import typing
@@ -51,6 +51,8 @@ from bisos.capability import cbmProc_seedInfo
 #   fail       a check failed (or the leaf never materialized, or its status says failed)
 #   skip       the gate is not enabled: not materialized by design
 #   unchecked  enabled and materialized, but the leaf declares nothing to check
+#   disqualified  enabled, but its CBS does not qualify here (cbs_qualify: PlatformModel or Materializer),
+#              so it installs nothing: not a failure
 #   notRun     (fullyVerify only) the walk did not reach the leaf in this run
 ###############################################################################
 
@@ -59,6 +61,9 @@ REPORT_BASE = cbmProc_seedInfo.STATUS_BASE / "verify"
 
 # The last line of a check, "<name> verify: ok|fail <detail>": the convention every verifySpec follows.
 VERDICT_RE = re.compile(r"^(\S+) verify: (ok|fail)\b\s*(.*)$")
+
+# The last line of cbs_qualify (cba_csu.py): "qualify: ok|disqualified|error <why>".
+QUALIFY_RE = re.compile(r"^qualify: (ok|disqualified|error)\b\s*(.*)$")
 
 # An answer is good when it is not an error: a redirect to a login page (grafana) or 401 are fine.
 HTTP_GOOD = set(range(200, 400)) | {401}
@@ -169,6 +174,21 @@ def specCheck(verifySpec: str, cwd: pathlib.Path, timeout: int = 900) -> dict:
             "detail": last.group(0)}
 
 
+def cbsQualify(cbsExec: str, materializer: str, timeout: int = 300) -> tuple[str, str]:
+    """(verdict, why) from the CBS's own cbs_qualify, read-only. verdict: ok, disqualified, error, or
+    unknown when the CBS gave no qualify line (it could not run, or predates cbs_qualify)."""
+    try:
+        completed = subprocess.run([cbsExec, f"--materializer={materializer}", "-i", "cbs_qualify"],
+                                   capture_output=True, text=True, timeout=timeout, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return ("unknown", f"cbs_qualify did not run: {exc}")
+    for line in reversed(completed.stdout.splitlines()):
+        m = QUALIFY_RE.match(line.strip())
+        if m:
+            return (m.group(1), m.group(2))
+    return ("unknown", f"no qualify line (rc={completed.returncode})")
+
+
 def materializeRc(statusText: str) -> int | None:
     """The exit code the last cbs_materialize had, from cbmProc.status: recorded, not trusted."""
     for line in reversed(statusText.splitlines()):
@@ -188,7 +208,9 @@ def leafVerify(
         hereName: str | None,
         verifyUnits: list[str] | None,
         verifySpec: str | None,
+        qualify: tuple[str, str] | None = None,
 ) -> dict:
+    """qualify: (verdict, why) of cbsQualify, or None when not asked."""
     gate = cbmProc_seedInfo.controlRead(plantDir).value
     statusText = cbmProc_seedInfo.statusRead(plantDir)
     lastStatus = statusText.splitlines()[-1] if statusText.strip() else ""
@@ -204,6 +226,9 @@ def leafVerify(
     }
     if gate != cbmProc_seedInfo.ControlState.Enabled.value:
         record.update(verdict="skip", detail=f"control={gate}: not materialized by design")
+        return _withRcAgreement(record)
+    if qualify and qualify[0] == "disqualified":
+        record.update(verdict="disqualified", detail=qualify[1])
         return _withRcAgreement(record)
 
     checks = record["checks"]
@@ -245,7 +270,7 @@ def leafVerify(
 def _withRcAgreement(record: dict) -> dict:
     """Whether the exit code told the truth: 'masked' is a failure that exited 0 (bisos-pip/b Stage 4)."""
     rc, verdict = record["materializeRc"], record["verdict"]
-    if verdict in ("skip", "unchecked") or rc is None:
+    if verdict in ("skip", "unchecked", "disqualified") or rc is None:
         record["rcAgrees"] = None
     elif verdict == "fail" and rc == 0:
         record["rcAgrees"] = "masked"

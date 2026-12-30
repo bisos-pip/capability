@@ -136,7 +136,7 @@ def examples_csu(
 
     cs.examples.menuSection("*Full Dispatch Full Cap Materialization*")
 
-    cmnd('fullyMaterialize')
+    cmnd('fullyMaterialize', comment=" # cbmDispatch, fullyVerify, then the snapshot leaves (platform.internal) again")
 
     cs.examples.menuSection("*Verify --- is this platform healthy? (read-only; AI-WorkPlan.org Stage 5)*")
 
@@ -189,6 +189,15 @@ This pattern is called listOfArgs subject to Action.
 
         # Then the verify: read-only, so a fully materialized platform always ends with its report.
         fullyVerify().pyCmnd()
+
+        # Then the snapshot leaves again: their sites show the whole walk and this run's report, not the
+        # walk up to their place in it (platform.internal is built in collective/hereWeb, before site/).
+        for leaf in snapshotLeaves:
+            if not os.path.isfile(os.path.join(leaf, "cbmProc.spcs")):
+                continue
+            if b.subProc.WOpW(invedBy=self, cd=leaf, log=1).bash(
+                f"""./cbmProc.spcs -i cbm_materialize""",
+            ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
 
         return cmndOutcome.set(
             opError=b.op.OpError.Success,
@@ -304,6 +313,12 @@ laterWalkRoots = [
     "/bisos/platform/sys/cbm/site",
     "/bisos/platform/sys/cbm/collective/rpyc",
     "/bisos/platform/sys/cbm/platform",
+]
+
+# The leaves whose sites snapshot the platform's CBM tree and its latest verify report: materialized
+# again by fullyMaterialize after fullyVerify.
+snapshotLeaves = [
+    "/bisos/platform/sys/cbm/collective/hereWeb/platform",
 ]
 
 # The walk roots of a full materialization, in cbmDispatch's order, and how each one's branch file
