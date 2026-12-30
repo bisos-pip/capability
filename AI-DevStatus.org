@@ -26,6 +26,13 @@ Note to a fresh Claude: this file is intentionally sparse at project start.
 Fill in the sections below when asked to update, following the structure provided.
 
 * Current State
+- 2026-12-30, later (from a bisos-pip/av session; not released, 0.34 is on PyPI without it): the walk
+  order (AI-WorkPlan.org 7.1). The CBM tree reflects customization domains, not run-time dependencies, so
+  the order is stated at the tree's top, =sys/cbm/cbmWalkOrder.spcs= (bro_rawBisos), with repeats allowed.
+  New: =cbmWalkOrder_seedInfo.py=, =cbmWalkOrder_seed.py=, =cbmWalkOrder_csu.py= (=walkOrder_*= verbs),
+  =bin/cbmWalkOrder-seed.cs=. =sysCbmManage_csu.py=: =cbmDispatch=, =fullyVerify= and =fullyMaterialize='s
+  last step run the order; =earlierWalkRoots=, =laterWalkRoots=, =snapshotLeaves=, =verifyWalkRoots= are
+  gone, and with no order there is no walk. =tests/verify.sh= 114 PASS.
 - 2026-12-30 (from a bisos-pip/av session; not released): disqualified is a verdict. =cbs_qualify=
   (=cba_csu.py=, read-only, from =qualification()=, which =cbs_materialize= now uses too);
   =_dispatchCbs= skips a disqualified leaf with status =disqualified: <why>=; =cbm_verify= gives
@@ -214,6 +221,16 @@ The gate lives in each Family-2 Cmnd's body (via
 deliberate correction from an earlier design that used =sys.exit(0)=
 in =__main__= --- that produced =SystemExit: 0= traceback noise.
 
+** The walk order (=cbmWalkOrder.spcs=, 2026-12-30)
+
+A second seed, =cbmWalkOrder-seed.cs= (csuList =csxuFps_csu=, =cbmWalkOrder_csu=, =plantedCsu=), planted
+once per platform tree at =sys/cbm/cbmWalkOrder.spcs=. Its entries (a branch: =./ftoBranchProc.spcs -i
+fto_forwardToLeaves=; a leaf: =./cbmProc.spcs=) run in order, repeats included; =afterVerify= runs after
+=fullyVerify=. =sysCbmManage.cs= runs its verbs by subprocess (=walkOrder_materialize=, =walkOrder_verify=,
+=walkOrder_afterVerify=); =fullyVerify= and platform.internal read the order as text (=orderRead()=, ast),
+since importing a plant would register its atexit seed run. The order lives in the platform tree, not
+here: no fallback to a built-in order.
+
 * What Works
 
 Verified end-to-end (2026-08-15):
@@ -264,6 +281,10 @@ Verified end-to-end (2026-08-15):
 - *Fixes for the 2026-11-04 =fullyMaterialize= failures* (Stage 4): done 2026-11-13 for 4.1--4.5 and
   4.7, each leaf re-materialized on its own; a full =fullyMaterialize= after the Node fixes has not been
   run. The nginx IPv6 fix is untested on a host with IPv6.
+- The walk order (7.1) on a real =fullyMaterialize=: here only =walkOrder_list=, =walkOrder_leaves=,
+  =walkOrder_forward cbm_control= and =fullyVerify= (32 leaves, no =notRun=) ran; =walkOrder_materialize=
+  and =walkOrder_afterVerify= were not run (no materialize on this host). Needs a release, and
+  bro_rawBisos's =cbmWalkOrder.spcs= on the box first.
 
 * Key Design Decisions
 
@@ -377,6 +398,12 @@ the walk reported =failed=0=.
 # Local Variables:
 # eval: (setq-local toc-org-max-depth 4)
 # End:
+- The walk order is stated, not implied (Mohsen, 2026-12-30; AI-WorkPlan.org 7.1): the CBM tree is for
+  customization domains, the order for run-time dependencies, in =sys/cbm/cbmWalkOrder.spcs= (name: the
+  order is the key word), in the platform tree. Branches and leaves repeat; an entry is a branch or a leaf
+  with its why; =afterVerify= replaces =snapshotLeaves=; verify visits each leaf once; no order, no walk
+  (no fallback). The cross-branch NOTYET was that =collective/ftoBranchProc.spcs= has no
+  =branchesOrdered= (alphabetical); within a branch the order always held.
 
 * Records Outside This Repo's Import Chain
   - <2026-12-24> =README.org= and the panels (=_nodeBase_=, =conceptsAndTerminology=, =materializationLayers=)

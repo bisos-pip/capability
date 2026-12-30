@@ -100,12 +100,34 @@ CBM machinery (additive, non-invasive to the above):
 - =cbmProc_csu.py= --- =cbm_*= Cmnd classes + =_dispatchCbs()= helper
 - =bin/cbmProc-seed.cs= --- the CBM-aware seed CSXU
 - =sysCbmManage_csu.py=, =bin/sysCbmManage.cs= --- =fullyMaterialize=: =cbm_status= then
-  =cbm_materialize= over the platform's tree --- =collective/induct= (non-service installs:
-  emacsSrcBuild, bleeBuild, vscodeClaude, then lcnt), then =collective/sysd= (postgres, the server of
-  airflow and netbox; with induct, =earlierWalkRoots=), then =collective/hereWeb=, then the =pals= realm
-  (=sys/cbm/pals/<palsBxo>/<cbm>/=, planted by bisos.pals's =palsOfSys.cs=), then =site/= (its rpyc
-  performers, then its web services), =collective/rpyc= (the invokers) and =platform/= (=laterWalkRoots=),
-  each when it has a =ftoBranchProc.spcs=. Induct first so a site's LaTeX pages find HeVeA; a CBM should still not rely on it
+  =cbm_materialize= over the platform's tree, in the walk order the tree states at its top (below), then
+  =fullyVerify=, then the order's =afterVerify= entries. No walk order, no walk.
+
+The walk order --- in which order the CBMs are materialized (AI-WorkPlan.org 7.1; the term:
+modelAndTerminology, CBM-Walk-Order). The CBM tree reflects customization domains; it cannot also reflect
+run-time dependencies, so the order is stated at the top of the platform's tree,
+=sys/cbm/cbmWalkOrder.spcs=, where branches and leaves repeat as needed:
+
+- =cbmWalkOrder_seedInfo.py= --- =entry(path, why)=, =setup(walkOrder=, afterVerify=)=, an entry's kind
+  (=leaf=, =branch=, =absent=: skipped), the leaves it reaches, and =orderRead()= (the order parsed as
+  text, for =fullyVerify= and platform.internal)
+- =cbmWalkOrder_seed.py=, =cbmWalkOrder_csu.py=, =bin/cbmWalkOrder-seed.cs= --- the seed;
+  =walkOrder_list=, =walkOrder_leaves=, =walkOrder_forward <cbm_verb>=, =walkOrder_materialize= (each
+  entry, repeats included), =walkOrder_afterVerify=, =walkOrder_verify= (each leaf once)
+- In =bro_rawBisos=, today: =collective/induct=, =collective/sysd=, =collective/hereWeb=, =pals=,
+  =site/rpyc=, =collective/rpyc=, =site/hereWeb=, =site/induct/cmdb=, =platform=; after the verify,
+  =collective/hereWeb/platform= (platform.internal shows the report). The order is for what must be
+  running; what a CBM needs installed, its sbom and bootstrap bring themselves.
+  #+begin_src python
+  entry = cbmWalkOrder_seedInfo.entry
+  walkOrder = [
+      entry("site/rpyc",        "the site's performers: before their invokers"),
+      entry("collective/rpyc",  "the invokers"),
+      entry("site/hereWeb",     "NetBox"),
+      entry("site/induct/cmdb", "the CMDB sync into NetBox: needs all of the above running"),
+  ]
+  cbmWalkOrder_seedInfo.setup(walkOrder=walkOrder, afterVerify=[...])
+  #+end_src
 
 Verify --- is this platform healthy? (read-only; AI-WorkPlan.org Stage 5):
 
@@ -126,9 +148,9 @@ Verify --- is this platform healthy? (read-only; AI-WorkPlan.org Stage 5):
 - =sysCbmManage.cs -i fullyVerify [logs]= --- every leaf, plus every =.internal= name resolving to its
   address, =nginx -t=, =systemctl --failed=, and a scan of the run's logs; writes
   =/bisos/var/cbm/verify/<date>/report.json= and =report.org= (=latest= -> the newest).
-  =fullyMaterialize= ends with it, then materializes its =snapshotLeaves= again (=platform.internal=), so
-  their sites show the whole walk and this run's report. =sysCbmManage.cs -i verifyCompare= compares the
-  two newest reports.
+  =fullyMaterialize= ends with it, then materializes the walk order's =afterVerify= entries
+  (=platform.internal=), so their sites show the whole walk and this run's report.
+  =sysCbmManage.cs -i verifyCompare= compares the two newest reports.
 - Verdicts: =ok=, =fail=, =skip= (gate not enabled), =disqualified= (enabled, but its CBS does not qualify
   here: not a failure), =unchecked= (nothing declared to check), =notRun= (the walk did not reach it).
 

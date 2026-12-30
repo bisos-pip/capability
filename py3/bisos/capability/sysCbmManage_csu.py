@@ -96,6 +96,7 @@ from bisos.platform import platformBases_csu
 from bisos.platform import platformBases
 from bisos.basics import pathPlus
 from bisos.capability import cbmVerify
+from bisos.capability import cbmWalkOrder_seedInfo
 
 
 ####+BEGIN: b:py3:cs:orgItem/section :title "CSU-Lib Examples" :comment "-- Providing examples_csu"
@@ -136,7 +137,7 @@ def examples_csu(
 
     cs.examples.menuSection("*Full Dispatch Full Cap Materialization*")
 
-    cmnd('fullyMaterialize', comment=" # cbmDispatch, fullyVerify, then the snapshot leaves (platform.internal) again")
+    cmnd('fullyMaterialize', comment=" # cbmDispatch (the walk order), fullyVerify, then the order's afterVerify")
 
     cs.examples.menuSection("*Verify --- is this platform healthy? (read-only; AI-WorkPlan.org Stage 5)*")
 
@@ -190,14 +191,11 @@ This pattern is called listOfArgs subject to Action.
         # Then the verify: read-only, so a fully materialized platform always ends with its report.
         fullyVerify().pyCmnd()
 
-        # Then the snapshot leaves again: their sites show the whole walk and this run's report, not the
-        # walk up to their place in it (platform.internal is built in collective/hereWeb, before site/).
-        for leaf in snapshotLeaves:
-            if not os.path.isfile(os.path.join(leaf, "cbmProc.spcs")):
-                continue
-            if b.subProc.WOpW(invedBy=self, cd=leaf, log=1).bash(
-                f"""./cbmProc.spcs -i cbm_materialize""",
-            ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
+        # Then the order's afterVerify entries (platform.internal): their sites show the whole walk and this
+        # run's report, not the walk up to their place in it.
+        if b.subProc.WOpW(invedBy=self, cd=str(walkOrderPath().parent), log=1).bash(
+            f"""./{walkOrderPath().name} -i walkOrder_afterVerify""",
+        ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
 
         return cmndOutcome.set(
             opError=b.op.OpError.Success,
@@ -241,60 +239,21 @@ This pattern is called listOfArgs subject to Action.
 :
         #+end_org """)
 
-        # NOTYET  Problem, When it walk down to hereWeb -- it does not respect orderedBranches
-        # walkRoot = "/bisos/platform/sys/cbm/collective"
+        # The order is the platform tree's own, stated at its top: sys/cbm/cbmWalkOrder.spcs (AI-WorkPlan.org
+        # 7.1). The tree reflects customization domains, the order run-time dependencies; branches and leaves
+        # repeat in it as needed. No order, no walk: a fallback here would run a stale order unnoticed.
+        orderPath = walkOrderPath()
+        if not orderPath.is_file():
+            print(f"cbmDispatch: no {orderPath} --- the platform tree states no walk order; pull it (bro_rawBisos)")
+            return(b_io.eh.badOutcome(cmndOutcome))
 
-        # Short Term Workaround
-        walkRoot = "/bisos/platform/sys/cbm/collective/hereWeb"
-
-        if b.subProc.WOpW(invedBy=self, cd=walkRoot, log=1).bash(
+        if b.subProc.WOpW(invedBy=self, cd=str(orderPath.parent), log=1).bash(
             f"""echo Capability Materialization Started in $(pwd) at $(date)""",
         ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
 
-        # First collective/induct: non-service capabilities, in the order of its ftoBranchProc.spcs ---
-        # Emacs from source and Blee, then lcnt. Before the web: a site's LaTeX pages need lcnt's HeVeA.
-        # Each CBM should still bring what it needs itself; this order is not to be relied upon.
-        # Then collective/sysd: services every machine runs that are not web services of their own ---
-        # postgres, the server of collective/hereWeb's airflow and site/hereWeb's netbox.
-        for root in earlierWalkRoots:
-            if not os.path.isfile(os.path.join(root, "ftoBranchProc.spcs")):
-                continue
-            for cmndName in ('cbm_status', 'cbm_materialize'):
-                if b.subProc.WOpW(invedBy=self, cd=root, log=1).bash(
-                    f"""./ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName='{cmndName}'""",
-                ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
-
-        if b.subProc.WOpW(invedBy=self, cd=walkRoot, log=1).bash(
-            f"""ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName='cbm_status'""",
+        if b.subProc.WOpW(invedBy=self, cd=str(orderPath.parent), log=1).bash(
+            f"""./{orderPath.name} -i walkOrder_materialize""",
         ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
-
-        if b.subProc.WOpW(invedBy=self, cd=walkRoot, log=1).bash(
-            f"""ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName='cbm_materialize'""",
-        ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
-
-        # Then the pals realm: the CBM leaves bisos.pals plants from each PALS-BXO's declarations
-        # (palsOfSys.cs -i palsLeavesPlant). After collective/hereWeb, which brings nginx and Node; so
-        # platform.internal's snapshot, taken last in hereWeb, shows the pals leaves' previous outcome.
-        # ./ftoBranchProc.spcs: this realm's own branch file, not one found on PATH.
-        palsRoot = "/bisos/platform/sys/cbm/pals"
-        if os.path.isfile(os.path.join(palsRoot, "ftoBranchProc.spcs")):
-            for cmndName in ('cbm_status', 'cbm_materialize'):
-                if b.subProc.WOpW(invedBy=self, cd=palsRoot, log=1).bash(
-                    f"""./ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName='{cmndName}'""",
-                ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
-
-        # Then the rest of the system's tree, each from its own branch file (bisos-pip/cmdb AI-WorkPlan.org
-        # 3.2): site/ (its rpyc performers, then its web services: after collective/hereWeb's nginx), then
-        # collective/rpyc (the invokers, after the site's performers), then platform/ (virt: the engines,
-        # then the images built with them; nothing above depends on it). A leaf whose CBS does not qualify
-        # on this PlatformModel reports CapabilityDisqualified and installs nothing.
-        for root in laterWalkRoots:
-            if not os.path.isfile(os.path.join(root, "ftoBranchProc.spcs")):
-                continue
-            for cmndName in ('cbm_status', 'cbm_materialize'):
-                if b.subProc.WOpW(invedBy=self, cd=root, log=1).bash(
-                    f"""./ftoBranchProc.spcs -i fto_forwardToLeaves --cmndName='{cmndName}'""",
-                ).isProblematic(): return(b_io.eh.badOutcome(cmndOutcome))
 
         return cmndOutcome.set(
             opError=b.op.OpError.Success,
@@ -302,31 +261,10 @@ This pattern is called listOfArgs subject to Action.
         )
 
 
-# The walk roots before collective/hereWeb, in cbmDispatch's order.
-earlierWalkRoots = [
-    "/bisos/platform/sys/cbm/collective/induct",
-    "/bisos/platform/sys/cbm/collective/sysd",
-]
-
-# The walk roots after pals, in cbmDispatch's order.
-laterWalkRoots = [
-    "/bisos/platform/sys/cbm/site",
-    "/bisos/platform/sys/cbm/collective/rpyc",
-    "/bisos/platform/sys/cbm/platform",
-]
-
-# The leaves whose sites snapshot the platform's CBM tree and its latest verify report: materialized
-# again by fullyMaterialize after fullyVerify.
-snapshotLeaves = [
-    "/bisos/platform/sys/cbm/collective/hereWeb/platform",
-]
-
-# The walk roots of a full materialization, in cbmDispatch's order, and how each one's branch file
-# is reached there: hereWeb by the ftoBranchProc.spcs on PATH, the others by their own.
-verifyWalkRoots = [(root, "./ftoBranchProc.spcs") for root in earlierWalkRoots] + [
-    ("/bisos/platform/sys/cbm/collective/hereWeb", "ftoBranchProc.spcs"),
-    ("/bisos/platform/sys/cbm/pals", "./ftoBranchProc.spcs"),
-] + [(root, "./ftoBranchProc.spcs") for root in laterWalkRoots]
+def walkOrderPath() -> pathlib.Path:
+    """The platform tree's walk order (sys/cbm/cbmWalkOrder.spcs): what cbmDispatch materializes, in order,
+    what fullyVerify verifies, and what fullyMaterialize materializes again after the verify."""
+    return cbmWalkOrder_seedInfo.WALK_ORDER_PATH
 
 
 ####+BEGIN: b:py3:cs:cmnd/classHead :cmndName "fullyVerify" :extent "verify" :comment "is this platform healthy?" :parsMand "" :parsOpt "" :argsMin 0 :argsMax 9999 :pyInv ""
@@ -351,8 +289,8 @@ class fullyVerify(cs.Cmnd):
             return failed(cmndOutcome)
 ####+END:
         self.cmndDocStr(f""" #+begin_org
-** [[elisp:(org-cycle)][| *CmndDesc:* | ]] Is this platform healthy? Read-only. Walks the roots of fullyMaterialize with
-cbm_verify (each leaf writes cbmProc.verify), adds the checks no leaf owns (every .internal name
+** [[elisp:(org-cycle)][| *CmndDesc:* | ]] Is this platform healthy? Read-only. Runs cbm_verify on every leaf of the walk
+order (sys/cbm/cbmWalkOrder.spcs), once each (each leaf writes cbmProc.verify), adds the checks no leaf owns (every .internal name
 resolves to its address, nginx -t, systemctl --failed), scans the logs given as args (default: the
 newest ~/raw-bisos-*-log.org and ~/sysCbmFullyMaterialize-*-log.org), and writes
 /bisos/var/cbm/verify/<yymmddHHMMSS>/report.json and report.org (latest -> the newest).
@@ -362,14 +300,15 @@ them. The last line is "fullyVerify verify: ok|fail ...".
 
         runStart = cbmVerify.now()
 
-        # 1. Every leaf verifies itself, in walk order.
-        leafDirs: list[pathlib.Path] = []
-        for root, branchProc in verifyWalkRoots:
-            if not os.path.isfile(os.path.join(root, "ftoBranchProc.spcs")):
-                continue
-            subprocess.run(f"{branchProc} -i fto_forwardToLeaves --cmndName='cbm_verify'",
-                           shell=True, cwd=root, check=False)
-            leafDirs += cbmVerify.leavesUnder(pathlib.Path(root))
+        # 1. Every leaf of the walk order verifies itself, once.
+        orderPath = walkOrderPath()
+        try:
+            walkOrder, afterVerify = cbmWalkOrder_seedInfo.orderRead(orderPath)
+        except OSError:
+            print(f"fullyVerify: no {orderPath} --- the platform tree states no walk order; pull it (bro_rawBisos)")
+            return failed(cmndOutcome)
+        subprocess.run(f"./{orderPath.name} -i walkOrder_verify", shell=True, cwd=str(orderPath.parent), check=False)
+        leafDirs = cbmWalkOrder_seedInfo.orderLeaves(orderPath.parent, walkOrder + afterVerify)
 
         # 2. Collect what each leaf wrote in this run. A leaf the walk did not reach is notRun.
         leaves = []

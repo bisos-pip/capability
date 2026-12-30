@@ -69,11 +69,12 @@ requires = [
 # b:py3:pypi:setup/scripts :comment
 ####+BEGIN: b:py3:pypi:setup/scripts :comment ""
 
-scripts = [
+scripts = [ 
 'bin/capMaterializationDispatch.cs',
 'bin/cba-sysd.cs',
 'bin/cbm-materialize-cbs.cs',
 'bin/cbmProc-seed.cs',
+'bin/cbmWalkOrder-seed.cs',
 'bin/sysCbmManage.cs',
 ]
 ####+END:

@@ -952,6 +952,82 @@ groups take effect. dockerProc's requirements lack bisos.banna (and bisos.capabi
 bisos.banna: =requirements.txt= / =setup.py= are Mohsen's. containerImages is unchanged (to revisit).
 ** -
 
+* Stage 7: The CBM Walk Order
+
+<<Stage 7>>
+
+Goal: CBMs are materialized in an order that is stated, not implied. The CBM tree reflects customization
+domains (realm, sub-realm, machinery); it cannot also reflect run-time dependencies (the CMDB sync needs
+the site's registrar, facterPerf and NetBox running). So the order is a separate, explicit list at the top
+of the tree, =sys/cbm/cbmWalkOrder.spcs=, in which branches and leaves may repeat (Mohsen, 2026-12-30).
+
+* Stage 7 TODOs
+** +
+** TODO [#A] <<7.1>> =cbmWalkOrder.spcs=: the walk order at the top of the CBM tree  :aiAndMe:
+SCHEDULED: <2026-12-30 Wed>
+:PROPERTIES:
+:ORIGIN: Mohsen
+:REPO: this, bxObjects/bro_rawBisos, blee-binders/bisos-core, bxGenesis/start, bisos-pip/cmdb
+:FOUND: <2026-12-30 Wed>
+:END:
+Found: on a deb13 box, rawBisosCbm succeeded but NetBox stayed empty: no leaf runs the CMDB sync
+(bisos-pip/cmdb AI-WorkPlan.org 2.3), and where to put one showed that the walk order is implicit, spread
+over =sysCbmManage_csu.py=: =earlierWalkRoots=, =collective/hereWeb= and =pals= hard-coded (with a NOTYET:
+the hereWeb walk "does not respect orderedBranches"), =laterWalkRoots=, and =snapshotLeaves= (already a
+repeat: the platform leaf runs again last).
+Decided with Mohsen:
+- The tree is for customization domains; the order is its own list, at the top level, explicit.
+- Its name is =cbmWalkOrder.spcs= (the order is the key word), at =/bisos/platform/sys/cbm/=, in the
+  platform tree (bro_rawBisos), not in bisos.capability: another platform tree may order differently.
+- Branches and leaves repeat as needed. An entry is a branch (walked by its own =ftoBranchProc.spcs=, in
+  its =branchesOrdered= / =leavesOrdered=) or a single leaf; each entry says why it is there.
+- The CMDB sync's leaf is =site/induct/cmdb=, after =site/hereWeb= (NetBox) and =collective/rpyc=.
+- This work plan drives it; the high-level model goes into modelAndTerminology (blee-binders/bisos-core,
+  section BISOS-Capability: a CBM-Walk-Order entry beside CBM-Tree and Materializer).
+Proposed order (relative to =sys/cbm/=):
+  collective/induct, collective/sysd, collective/hereWeb, pals, site/rpyc (the registrar), collective/rpyc
+  (facterPerf and the invokers), site/hereWeb (NetBox), site/induct/cmdb (the sync), platform,
+  collective/hereWeb/platform (the snapshot again, replacing =snapshotLeaves=).
+Plan:
+- bisos.capability: a seed =cbmWalkOrder-seed.cs= with =cbmWalkOrder_seedInfo.setup(walkOrder=[...])=
+  (entries: path, why) and verbs =walkOrder_list=, =walkOrder_materialize= (in order, repeats included),
+  =walkOrder_verify= (each leaf once). =fullyMaterialize= and =fullyVerify= run the top-level
+  =cbmWalkOrder.spcs=; the lists in =sysCbmManage_csu.py= go. =tests/verify.sh= checks. A release.
+- bro_rawBisos: =sys/cbm/cbmWalkOrder.spcs=; =site/ftoBranchProc.spcs= gains =induct= (after =hereWeb=).
+- modelAndTerminology: the entry; the catalog (bxGenesis/start =rawBisosCBMs/README.org=): the order.
+- Then cmdb 2.3: =cmdb-cbs.pcs=, =cmdb-assemble.cs=, the leaf =site/induct/cmdb=.
+----- AI Results: ------
+<2026-12-30 Wed> Done as planned, with Mohsen's three answers (a seeded .spcs with its own verbs; no fallback
+when the order is absent; check the hereWeb NOTYET):
+- bisos.capability: =cbmWalkOrder_seedInfo.py= (=WalkEntry=, =entry()=, =setup(walkOrder=, afterVerify=)=, an
+  entry's kind leaf/branch/absent, =entryLeaves=, =orderLeaves=, =orderRead()= by ast), =cbmWalkOrder_seed.py=,
+  =cbmWalkOrder_csu.py= (=walkOrder_list=, =_leaves=, =_forward <verb>=, =_materialize=, =_afterVerify=,
+  =_verify=), =bin/cbmWalkOrder-seed.cs= (its csuList dblock and setup.py's =scripts= regenerated in Blee).
+  =sysCbmManage_csu.py=: =cbmDispatch= runs =walkOrder_materialize=, =fullyVerify= =walkOrder_verify= and
+  =orderLeaves=, =fullyMaterialize= ends with =walkOrder_afterVerify=; the four lists are gone; no order: a
+  message and a failure. README, DevStatus.
+- One change to the plan: platform.internal's second build must follow =fullyVerify= (its site shows the
+  report), so a repeat at the end of =walkOrder= would not do; =afterVerify= is a second explicit list.
+- The NOTYET: within a branch the order holds (hereWeb by PATH, by =./= and from =collective/= all give
+  nginx ... platform); what fails is the cross-branch order, =collective/ftoBranchProc.spcs= having no
+  =branchesOrdered= (alphabetical: hereMail, hereWeb, induct, rpyc, sysd). The order file makes it moot.
+- bro_rawBisos: =sys/cbm/cbmWalkOrder.spcs= (9 entries; =site/induct/cmdb= absent until cmdb 2.3), the
+  branch comments that described the order point to it, =web/astro/content/bin/platformCapabilities.py=
+  orders platform.internal by it (falls back to =verifyWalkRoots= with a capability before 7.1).
+  =site/ftoBranchProc.spcs= is unchanged: its =branchesOrdered= gains =induct= with the cmdb leaf (a listed
+  branch that does not exist would be walked).
+- modelAndTerminology (blee-binders/bisos-core): CBM-Walk-Order, in the table and the section; the
+  Materializer example names siteRegistrarsPerf/Inv. Catalog (bxGenesis/start): scope and order.
+Tested here (PATH with py3/bin first): =walkOrder_list= (9 entries, cmdb absent), =walkOrder_leaves= (32),
+=walkOrder_forward cbm_control= (each branch in its own order, cmdb skipped), =sysCbmManage.cs -i
+fullyVerify= (32 leaves, none notRun; the repeat skipped; =verifyCompare=: only the Perf/Inv rename, and
+geneweb and facterPerf, from the pending beta3 materialize and facter reinstall), =platformCapabilities.py
+--noProbe= (32, in walk order), =tests/verify.sh= 114 PASS, 0 FAIL (19 new).
+Not done: =walkOrder_materialize= / =fullyMaterialize= (not on this host); a release (needed before the
+box's =fullyMaterialize= uses the order; bro_rawBisos first).
+Later the same day: cmdb 2.3 planted =site/induct/cmdb/=; =walkOrder_list= shows entry 8 as a leaf.
+** -
+
 * Known Limitations Carried Forward
 
 - *g_csMain exit-code propagation.* =bisos.b.cs.main.g_csMain= currently

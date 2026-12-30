@@ -4,7 +4,8 @@
 # cbmProc_seed, cbmProc_csu, cbmProc-seed.cs.
 #
 # Also the qualifiers (cbaMaterializer branches, cbaPlatformModel) and pkgd units of
-# cba_sysd_seed; cba_csu's Cmnds themselves are not run here.
+# cba_sysd_seed, and the walk order (cbmWalkOrder_seedInfo, cbmWalkOrder_csu, cbmWalkOrder-seed.cs);
+# cba_csu's Cmnds themselves are not run here.
 
 # Safety check: must run from a directory named "tests"
 if [[ "$(basename "$PWD")" != "tests" ]]; then
@@ -16,6 +17,7 @@ fi
 # --- CS entry points: smoke test (no args → examples/usage, non-zero ok) ---
 
 lpDo ../bin/cbmProc-seed.cs
+lpDo ../bin/cbmWalkOrder-seed.cs
 
 # --- cbmProc_csu Cmnds: import + class presence smoke test ---
 
@@ -417,5 +419,56 @@ rec = v._withRcAgreement({'materializeRc': 0, 'verdict': 'disqualified'})
 check(rec['rcAgrees'] is None, 'disqualified is not masked')
 rep = v.report([{'verdict': 'ok', 'capabilityName': 'a'}, {'verdict': 'disqualified', 'capabilityName': 'b'}], [], [], [])
 check(rep['verdict'] == 'ok' and rep['counts'].get('disqualified') == 1, 'report: disqualified does not fail the platform')
+sys.exit(failed)
+"
+
+# --- The walk order: sys/cbm/cbmWalkOrder.spcs (AI-WorkPlan.org 7.1) --- scratch tree ---
+
+lpDo python3 -c "
+import pathlib, sys, tempfile
+from bisos.capability import cbmWalkOrder_seedInfo as wo, cbmWalkOrder_csu as c, sysCbmManage_csu as sm
+failed = 0
+def check(ok, msg):
+    global failed
+    print(f'  [PASS] {msg}' if ok else f'  [FAIL] {msg}'); failed += 0 if ok else 1
+
+for n in ('walkOrder_list', 'walkOrder_leaves', 'walkOrder_forward', 'walkOrder_materialize',
+          'walkOrder_afterVerify', 'walkOrder_verify', 'examples_csu'):
+    check(hasattr(c, n), f'cbmWalkOrder_csu: {n} present')
+check(callable(sm.walkOrderPath) and sm.walkOrderPath().name == 'cbmWalkOrder.spcs', 'sysCbmManage: walkOrderPath')
+check(not any(hasattr(sm, n) for n in ('earlierWalkRoots', 'laterWalkRoots', 'snapshotLeaves', 'verifyWalkRoots')),
+      'sysCbmManage: the hard-coded walk roots are gone')
+
+base = pathlib.Path(tempfile.mkdtemp(prefix='cbmWalkOrder-'))
+for d in ('a/one', 'b/x', 'b/y'):
+    (base / d).mkdir(parents=True)
+    (base / d / 'cbmProc.spcs').write_text('')
+(base / 'b' / 'ftoBranchProc.spcs').write_text('')
+(base / 'cbmWalkOrder.spcs').write_text('''
+from bisos.capability import cbmWalkOrder_seedInfo
+entry = cbmWalkOrder_seedInfo.entry
+walkOrder = [
+    entry('b', 'a branch ' 'first'),
+    entry('/a/one/', 'a leaf'),
+    entry('c', 'absent'),
+    entry('b/y', why='a repeat'),
+]
+afterVerify = [entry('a/one', 'again')]
+''')
+wOrder, after = wo.orderRead(base / 'cbmWalkOrder.spcs')
+check([e.path for e in wOrder] == ['b', 'a/one', 'c', 'b/y'], 'orderRead: walkOrder in order, slashes stripped')
+check(wOrder[0].why == 'a branch first' and wOrder[3].why == 'a repeat', 'orderRead: why, concatenated or by keyword')
+check([e.path for e in after] == ['a/one'], 'orderRead: afterVerify')
+check([wo.entryKind(base, e) for e in wOrder] == ['branch', 'leaf', 'absent', 'leaf'], 'entryKind: branch, leaf, absent')
+check(wo.entryArgv(base, wOrder[0], 'cbm_status') == ['./ftoBranchProc.spcs', '-i', 'fto_forwardToLeaves', '--cmndName=cbm_status'],
+      'entryArgv: a branch forwards')
+check(wo.entryArgv(base, wOrder[1], 'cbm_status') == ['./cbmProc.spcs', '-i', 'cbm_status'], 'entryArgv: a leaf runs itself')
+check(wo.entryArgv(base, wOrder[2], 'cbm_status') is None, 'entryArgv: absent is None')
+leaves = wo.orderLeaves(base, wOrder + after)
+check([l.relative_to(base.resolve()).as_posix() for l in leaves] == ['b/x', 'b/y', 'a/one'], 'orderLeaves: each leaf once, at its first place')
+try:
+    wo.orderRead(base / 'noSuch.spcs'); check(False, 'orderRead: an absent order raises OSError')
+except OSError:
+    check(True, 'orderRead: an absent order raises OSError')
 sys.exit(failed)
 "
